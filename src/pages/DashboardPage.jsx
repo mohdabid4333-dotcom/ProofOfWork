@@ -176,10 +176,19 @@ export default function DashboardPage() {
   };
 
   const handleDeleteEntry = async (id) => {
-    const { error } = await supabase.from("portfolio_entries").delete().eq("id", id);
-    if (!error) {
+    setStatusMsg("");
+    const { error } = await supabase
+      .from("portfolio_entries")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user.id);
+
+    if (error) {
+      setStatusMsg("Error deleting entry: " + error.message);
+    } else {
       setEntries(entries.filter((item) => item.id !== id));
       if (editingId === id) setEditingId(null);
+      setStatusMsg("Entry deleted.");
     }
   };
 
