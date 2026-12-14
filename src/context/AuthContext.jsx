@@ -1,91 +1,76 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState
-} from "react";
-
+import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-
     let active = true;
+    let authEventReceived = false;
 
-    // Check whether a session already exists.
-    supabase.auth.getSession().then(({ data, error }) => {
-
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      authEventReceived = true;
       if (!active) return;
-
-      if (error) {
-        console.error(error.message);
-      }
-
-      setSession(data.session);
+      setSession(nextSession);
       setLoading(false);
-
     });
 
-    // Listen for login/logout/session changes.
-    const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-
-        setSession(nextSession);
-        setLoading(false);
-
+    const initializeSession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!active || authEventReceived) return;
+        if (error) {
+          console.error("Error retrieving session:", error.message);
+          setSession(null);
+          return;
+        }
+        setSession(data.session);
+      } catch (error) {
+        if (!active) return;
+        console.error("Unexpected session initialization error:", error);
+        setSession(null);
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-    );
+    };
+
+    initializeSession();
 
     return () => {
       active = false;
       subscription.unsubscribe();
     };
-
   }, []);
 
-  // SIGN UP
   const signUp = async ({ fullName, email, password }) => {
-
     return await supabase.auth.signUp({
-
-      email,
+      email: email.trim(),
       password,
-
       options: {
         data: {
-          full_name: fullName
+          full_name: fullName.trim(),
         },
-
-        emailRedirectTo: window.location.origin
-      }
-
+        emailRedirectTo: window.location.origin,
+      },
     });
-
   };
 
-  // LOGIN
   const signIn = async ({ email, password }) => {
-
     return await supabase.auth.signInWithPassword({
-      email,
-      password
+      email: email.trim(),
+      password,
     });
-
   };
 
-  // LOGOUT
   const signOut = async () => {
-
     return await supabase.auth.signOut();
-
   };
 
   const value = {
@@ -94,27 +79,16 @@ export function AuthProvider({ children }) {
     loading,
     signUp,
     signIn,
-    signOut
+    signOut,
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
-
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-
   const context = useContext(AuthContext);
-
   if (!context) {
-    throw new Error(
-      "useAuth must be used inside AuthProvider"
-    );
+    throw new Error("useAuth must be used inside AuthProvider");
   }
-
   return context;
-
 }
