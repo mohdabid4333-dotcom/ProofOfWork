@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -23,9 +24,11 @@ export default function DashboardPage() {
     username: "",
     bio: "",
     skills: "",
-    is_published: true,
+    is_published: false,
   });
+
   const [entries, setEntries] = useState([]);
+
   const [newEntry, setNewEntry] = useState({
     title: "",
     category: "Project",
@@ -33,8 +36,8 @@ export default function DashboardPage() {
     evidence_url: "",
   });
 
-  // Inline Edit States
   const [editingId, setEditingId] = useState(null);
+
   const [editForm, setEditForm] = useState({
     title: "",
     category: "Project",
@@ -44,42 +47,98 @@ export default function DashboardPage() {
 
   const [statusMsg, setStatusMsg] = useState("");
   const [copied, setCopied] = useState(false);
+
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
+  // Load profile and portfolio entries.
   useEffect(() => {
-    if (user) {
-      fetchDashboardData();
-    }
-  }, [user]);
+    let cancelled = false;
 
-  const fetchDashboardData = async () => {
-    setLoading(true);
-    const { data: profileData } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
+    const fetchDashboardData = async () => {
+      setLoading(true);
+      setLoadError("");
 
-    if (profileData) {
-      setProfile({
-        full_name: profileData.full_name || "",
-        username: profileData.username || "",
-        bio: profileData.bio || "",
-        skills: Array.isArray(profileData.skills) ? profileData.skills.join(", ") : "",
-        is_published: profileData.is_published ?? true,
-      });
-    }
+      try {
+        if (!user?.id) {
+          throw new Error("You must be logged in to access the dashboard.");
+        }
 
-    const { data: entriesData } = await supabase
-      .from("portfolio_entries")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+        // Fetch the current user's profile.
+        const { data: profileData, error: profileError } = await supabase
+          .from("profiles")
+          .select(
+            "id, full_name, username, bio, skills, is_published"
+          )
+          .eq("id", user.id)
+          .maybeSingle();
 
-    if (entriesData) {
-      setEntries(entriesData);
-    }
-    setLoading(false);
+        if (profileError) {
+          throw new Error(
+            `Could not load your profile: ${profileError.message}`
+          );
+        }
+
+        if (!profileData) {
+          throw new Error(
+            "Your profile record could not be found. Please contact support."
+          );
+        }
+
+        // Fetch the current user's portfolio entries.
+        const { data: entriesData, error: entriesError } = await supabase
+          .from("portfolio_entries")
+          .select(
+            "id, user_id, category, title, description, evidence_url, sort_order, created_at, updated_at"
+          )
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+
+        if (entriesError) {
+          throw new Error(
+            `Could not load your portfolio entries: ${entriesError.message}`
+          );
+        }
+
+        // Do not update state if the component has unmounted.
+        if (cancelled) return;
+
+        setProfile({
+          full_name: profileData.full_name || "",
+          username: profileData.username || "",
+          bio: profileData.bio || "",
+          skills: Array.isArray(profileData.skills)
+            ? profileData.skills.join(", ")
+            : "",
+          is_published: profileData.is_published ?? false,
+        });
+
+        setEntries(entriesData || []);
+      } catch (error) {
+        console.error("Dashboard loading error:", error);
+
+        if (!cancelled) {
+          setLoadError(
+            error.message || "Something went wrong while loading your dashboard."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchDashboardData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, retryCount]);
+
+  const handleRetry = () => {
+    setRetryCount((count) => count + 1);
   };
 
   const handleProfileSave = async (e) => {
@@ -88,7 +147,7 @@ export default function DashboardPage() {
 
     const skillsArray = profile.skills
       .split(",")
-      .map((s) => s.trim())
+      .map((skill) => skill.trim())
       .filter(Boolean);
 
     const { error } = await supabase.from("profiles").upsert({
@@ -110,6 +169,7 @@ export default function DashboardPage() {
   const handleAddEntry = async (e) => {
     e.preventDefault();
     setStatusMsg("");
+
     const { data, error } = await supabase
       .from("portfolio_entries")
       .insert([
@@ -127,15 +187,22 @@ export default function DashboardPage() {
     if (error) {
       setStatusMsg("Error adding entry: " + error.message);
     } else {
-      setEntries([data, ...entries]);
-      setNewEntry({ title: "", category: "Project", description: "", evidence_url: "" });
+      setEntries((previousEntries) => [data, ...previousEntries]);
+
+      setNewEntry({
+        title: "",
+        category: "Project",
+        description: "",
+        evidence_url: "",
+      });
+
       setStatusMsg("Proof of work added!");
     }
   };
 
-  // Start Editing an Entry
   const startEditing = (item) => {
     setEditingId(item.id);
+
     setEditForm({
       title: item.title || "",
       category: item.category || "Project",
@@ -148,7 +215,6 @@ export default function DashboardPage() {
     setEditingId(null);
   };
 
-  // Save Edited Entry to Supabase
   const handleUpdateEntry = async (e, id) => {
     e.preventDefault();
     setStatusMsg("");
@@ -169,7 +235,10 @@ export default function DashboardPage() {
     if (error) {
       setStatusMsg("Error updating entry: " + error.message);
     } else {
-      setEntries(entries.map((item) => (item.id === id ? data : item)));
+      setEntries((previousEntries) =>
+        previousEntries.map((item) => (item.id === id ? data : item))
+      );
+
       setEditingId(null);
       setStatusMsg("Entry updated successfully!");
     }
@@ -177,6 +246,7 @@ export default function DashboardPage() {
 
   const handleDeleteEntry = async (id) => {
     setStatusMsg("");
+
     const { error } = await supabase
       .from("portfolio_entries")
       .delete()
@@ -186,14 +256,21 @@ export default function DashboardPage() {
     if (error) {
       setStatusMsg("Error deleting entry: " + error.message);
     } else {
-      setEntries(entries.filter((item) => item.id !== id));
-      if (editingId === id) setEditingId(null);
+      setEntries((previousEntries) =>
+        previousEntries.filter((item) => item.id !== id)
+      );
+
+      if (editingId === id) {
+        setEditingId(null);
+      }
+
       setStatusMsg("Entry deleted.");
     }
   };
 
   const cleanUsername = profile.username.toLowerCase().trim();
   const publicPath = cleanUsername ? `/u/${cleanUsername}` : "";
+
   const publicUrl =
     typeof window !== "undefined" && publicPath
       ? `${window.location.origin}${publicPath}`
@@ -201,45 +278,125 @@ export default function DashboardPage() {
 
   const handleCopyLink = async () => {
     if (!publicUrl) return;
+
     try {
       await navigator.clipboard.writeText(publicUrl);
       setCopied(true);
+
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setStatusMsg("Could not copy link automatically. Please copy it manually.");
+      setStatusMsg(
+        "Could not copy link automatically. Please copy it manually."
+      );
     }
   };
 
   const handleLogout = async () => {
-    await signOut();
-    navigate("/login");
+    const { error } = await signOut();
+
+    if (error) {
+      setStatusMsg("Error logging out: " + error.message);
+      return;
+    }
+
+    navigate("/login", { replace: true });
   };
 
-  if (loading) return <p style={{ padding: "2rem", textAlign: "center" }}>Loading dashboard...</p>;
+  // Initial loading state.
+  if (loading) {
+    return (
+      <p style={{ padding: "2rem", textAlign: "center" }}>
+        Loading dashboard...
+      </p>
+    );
+  }
+
+  // Dashboard loading error state.
+  if (loadError) {
+    return (
+      <div
+        style={{
+          maxWidth: "600px",
+          margin: "70px auto",
+          padding: "0 20px",
+        }}
+      >
+        <div className="card-box">
+          <h2>Unable to Load Dashboard</h2>
+
+          <p
+            role="alert"
+            style={{
+              color: "#f87171",
+              margin: "14px 0 20px",
+              lineHeight: 1.6,
+            }}
+          >
+            {loadError}
+          </p>
+
+          <button type="button" onClick={handleRetry}>
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ maxWidth: "760px", margin: "40px auto", padding: "0 20px" }}>
+    <div
+      style={{
+        maxWidth: "760px",
+        margin: "40px auto",
+        padding: "0 20px",
+      }}
+    >
       {/* Top Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "24px",
+          gap: "12px",
+          flexWrap: "wrap",
+        }}
+      >
         <div>
           <h2>Proof-of-Work Dashboard</h2>
+
           <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
             Manage your public profile and portfolio entries
           </p>
         </div>
-        <button onClick={handleLogout} className="btn-secondary" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="btn-secondary"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+          }}
+        >
           <LogOut size={16} /> Log Out
         </button>
       </div>
 
       {statusMsg && (
         <div
+          role="status"
           style={{
             padding: "12px 16px",
             borderRadius: "8px",
             marginBottom: "20px",
-            backgroundColor: statusMsg.startsWith("Error") ? "rgba(239,68,68,0.15)" : "rgba(16,185,129,0.15)",
-            color: statusMsg.startsWith("Error") ? "#f87171" : "#34d399",
+            backgroundColor: statusMsg.startsWith("Error")
+              ? "rgba(239,68,68,0.15)"
+              : "rgba(16,185,129,0.15)",
+            color: statusMsg.startsWith("Error")
+              ? "#f87171"
+              : "#34d399",
             border: "1px solid currentColor",
             fontSize: "0.9rem",
           }}
@@ -250,47 +407,97 @@ export default function DashboardPage() {
 
       {/* Profile Section */}
       <div className="card-box">
-        <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <UserCheck size={18} color="#818cf8" /> Public Profile Details
+        <h3
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <UserCheck size={18} color="#818cf8" />
+          Public Profile Details
         </h3>
-        <form onSubmit={handleProfileSave} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+
+        <form
+          onSubmit={handleProfileSave}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "12px",
+            }}
+          >
             <input
               type="text"
               placeholder="Full Name"
               value={profile.full_name}
-              onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
+              onChange={(e) =>
+                setProfile({ ...profile, full_name: e.target.value })
+              }
               required
             />
+
             <input
               type="text"
               placeholder="Username (e.g. mehak)"
               value={profile.username}
-              onChange={(e) => setProfile({ ...profile, username: e.target.value })}
+              onChange={(e) =>
+                setProfile({ ...profile, username: e.target.value })
+              }
               required
             />
           </div>
+
           <input
             type="text"
             placeholder="Skills (comma separated, e.g. React, JavaScript, Python)"
             value={profile.skills}
-            onChange={(e) => setProfile({ ...profile, skills: e.target.value })}
+            onChange={(e) =>
+              setProfile({ ...profile, skills: e.target.value })
+            }
           />
+
           <textarea
             placeholder="Short Bio"
             rows="3"
             value={profile.bio}
-            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+            onChange={(e) =>
+              setProfile({ ...profile, bio: e.target.value })
+            }
           />
-          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.9rem", color: "var(--text-muted)", cursor: "pointer" }}>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "0.9rem",
+              color: "var(--text-muted)",
+              cursor: "pointer",
+            }}
+          >
             <input
               type="checkbox"
               checked={profile.is_published}
-              onChange={(e) => setProfile({ ...profile, is_published: e.target.checked })}
+              onChange={(e) =>
+                setProfile({
+                  ...profile,
+                  is_published: e.target.checked,
+                })
+              }
               style={{ width: "auto" }}
             />
-            Publish my portfolio publicly (/u/{profile.username || "username"})
+
+            Publish my portfolio publicly (/u/
+            {profile.username || "username"})
           </label>
+
           <button type="submit" style={{ alignSelf: "flex-start" }}>
             Save Profile
           </button>
@@ -313,9 +520,9 @@ export default function DashboardPage() {
             <div style={{ fontSize: "0.88rem", color: "var(--text-muted)" }}>
               Public link:{" "}
               <strong style={{ color: "var(--text-main)" }}>
-                {window.location.origin}
-                {publicPath}
+                {publicUrl}
               </strong>
+
               {!profile.is_published && (
                 <span style={{ marginLeft: "8px", color: "#fbbf24" }}>
                   (Draft — tick Publish above to make public)
@@ -328,7 +535,12 @@ export default function DashboardPage() {
                 type="button"
                 onClick={handleCopyLink}
                 className="btn-secondary"
-                style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "0.5rem 0.9rem" }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "0.5rem 0.9rem",
+                }}
               >
                 {copied ? <Check size={15} /> : <Copy size={15} />}
                 {copied ? "Copied!" : "Copy Link"}
@@ -360,21 +572,47 @@ export default function DashboardPage() {
 
       {/* Add Proof of Work Section */}
       <div className="card-box">
-        <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <PlusCircle size={18} color="#818cf8" /> Add New Proof of Work
+        <h3
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <PlusCircle size={18} color="#818cf8" />
+          Add New Proof of Work
         </h3>
-        <form onSubmit={handleAddEntry} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
+
+        <form
+          onSubmit={handleAddEntry}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "2fr 1fr",
+              gap: "12px",
+            }}
+          >
             <input
               type="text"
               placeholder="Title (e.g. E-Commerce React App)"
               value={newEntry.title}
-              onChange={(e) => setNewEntry({ ...newEntry, title: e.target.value })}
+              onChange={(e) =>
+                setNewEntry({ ...newEntry, title: e.target.value })
+              }
               required
             />
+
             <select
               value={newEntry.category}
-              onChange={(e) => setNewEntry({ ...newEntry, category: e.target.value })}
+              onChange={(e) =>
+                setNewEntry({ ...newEntry, category: e.target.value })
+              }
             >
               <option value="Project">Project</option>
               <option value="Certification">Certification</option>
@@ -382,51 +620,98 @@ export default function DashboardPage() {
               <option value="Experience">Experience</option>
             </select>
           </div>
+
           <textarea
             placeholder="Describe what you built, solved, or achieved..."
             rows="3"
             value={newEntry.description}
-            onChange={(e) => setNewEntry({ ...newEntry, description: e.target.value })}
+            onChange={(e) =>
+              setNewEntry({ ...newEntry, description: e.target.value })
+            }
             required
           />
+
           <input
             type="url"
             placeholder="Evidence URL (GitHub repo, Live link, or Certificate — optional)"
             value={newEntry.evidence_url}
-            onChange={(e) => setNewEntry({ ...newEntry, evidence_url: e.target.value })}
+            onChange={(e) =>
+              setNewEntry({ ...newEntry, evidence_url: e.target.value })
+            }
           />
+
           <button type="submit" style={{ alignSelf: "flex-start" }}>
             Publish Entry
           </button>
         </form>
       </div>
 
-      {/* Existing Entries List with Inline Edit */}
-      <h3 style={{ marginTop: "28px" }}>Your Published Entries ({entries.length})</h3>
+      {/* Existing Entries List */}
+      <h3 style={{ marginTop: "28px" }}>
+        Your Published Entries ({entries.length})
+      </h3>
+
       {entries.length === 0 ? (
-        <div className="card-box" style={{ textAlign: "center", color: "var(--text-muted)" }}>
+        <div
+          className="card-box"
+          style={{
+            textAlign: "center",
+            color: "var(--text-muted)",
+          }}
+        >
           No entries yet. Add your first proof of work above!
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "14px",
+          }}
+        >
           {entries.map((item) => (
-            <div key={item.id} className="card-box" style={{ marginBottom: 0 }}>
+            <div
+              key={item.id}
+              className="card-box"
+              style={{ marginBottom: 0 }}
+            >
               {editingId === item.id ? (
                 <form
                   onSubmit={(e) => handleUpdateEntry(e, item.id)}
-                  style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "12px",
+                  }}
                 >
-                  <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "2fr 1fr",
+                      gap: "12px",
+                    }}
+                  >
                     <input
                       type="text"
                       placeholder="Title"
                       value={editForm.title}
-                      onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          title: e.target.value,
+                        })
+                      }
                       required
                     />
+
                     <select
                       value={editForm.category}
-                      onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          category: e.target.value,
+                        })
+                      }
                     >
                       <option value="Project">Project</option>
                       <option value="Certification">Certification</option>
@@ -434,28 +719,53 @@ export default function DashboardPage() {
                       <option value="Experience">Experience</option>
                     </select>
                   </div>
+
                   <textarea
                     placeholder="Description"
                     rows="3"
                     value={editForm.description}
-                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        description: e.target.value,
+                      })
+                    }
                     required
                   />
+
                   <input
                     type="url"
                     placeholder="Evidence URL (optional)"
                     value={editForm.evidence_url}
-                    onChange={(e) => setEditForm({ ...editForm, evidence_url: e.target.value })}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        evidence_url: e.target.value,
+                      })
+                    }
                   />
+
                   <div style={{ display: "flex", gap: "8px" }}>
-                    <button type="submit" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                    <button
+                      type="submit"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
+                    >
                       <Check size={15} /> Save Changes
                     </button>
+
                     <button
                       type="button"
                       onClick={cancelEditing}
                       className="btn-secondary"
-                      style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
                     >
                       <X size={15} /> Cancel
                     </button>
@@ -463,23 +773,58 @@ export default function DashboardPage() {
                 </form>
               ) : (
                 <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      gap: "12px",
+                    }}
+                  >
                     <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
-                        <strong style={{ fontSize: "1.05rem" }}>{item.title}</strong>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          flexWrap: "wrap",
+                          marginBottom: "6px",
+                        }}
+                      >
+                        <strong style={{ fontSize: "1.05rem" }}>
+                          {item.title}
+                        </strong>
+
                         <span className="badge">{item.category}</span>
+
                         <span
                           className="badge"
                           style={{
-                            backgroundColor: item.evidence_url ? "rgba(16,185,129,0.15)" : "rgba(161,161,170,0.15)",
-                            color: item.evidence_url ? "#34d399" : "#a1a1aa",
-                            borderColor: item.evidence_url ? "rgba(16,185,129,0.35)" : "rgba(161,161,170,0.3)",
+                            backgroundColor: item.evidence_url
+                              ? "rgba(16,185,129,0.15)"
+                              : "rgba(161,161,170,0.15)",
+                            color: item.evidence_url
+                              ? "#34d399"
+                              : "#a1a1aa",
+                            borderColor: item.evidence_url
+                              ? "rgba(16,185,129,0.35)"
+                              : "rgba(161,161,170,0.3)",
                           }}
                         >
-                          {item.evidence_url ? "Evidence linked" : "Self-reported"}
+                          {item.evidence_url
+                            ? "Evidence linked"
+                            : "Self-reported"}
                         </span>
                       </div>
-                      <p style={{ color: "var(--text-muted)", fontSize: "0.93rem" }}>{item.description}</p>
+
+                      <p
+                        style={{
+                          color: "var(--text-muted)",
+                          fontSize: "0.93rem",
+                        }}
+                      >
+                        {item.description}
+                      </p>
                     </div>
 
                     <div style={{ display: "flex", gap: "6px" }}>
@@ -487,17 +832,30 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => startEditing(item)}
                         className="btn-secondary"
-                        style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: "4px" }}
+                        style={{
+                          padding: "6px 10px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "4px",
+                        }}
                         title="Edit entry"
+                        aria-label={`Edit ${item.title}`}
                       >
                         <Pencil size={15} />
                       </button>
+
                       <button
                         type="button"
                         onClick={() => handleDeleteEntry(item.id)}
                         className="btn-danger"
-                        style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: "4px" }}
+                        style={{
+                          padding: "6px 10px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "4px",
+                        }}
                         title="Delete entry"
+                        aria-label={`Delete ${item.title}`}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -505,12 +863,23 @@ export default function DashboardPage() {
                   </div>
 
                   {item.evidence_url && (
-                    <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border-subtle)" }}>
+                    <div
+                      style={{
+                        marginTop: "12px",
+                        paddingTop: "10px",
+                        borderTop: "1px solid var(--border-subtle)",
+                      }}
+                    >
                       <a
                         href={item.evidence_url}
                         target="_blank"
                         rel="noreferrer"
-                        style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "0.88rem" }}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px",
+                          fontSize: "0.88rem",
+                        }}
                       >
                         View Evidence <ExternalLink size={14} />
                       </a>
