@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LogIn } from "lucide-react";
@@ -14,30 +15,54 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (loading) return;
+
     setError("");
     setLoading(true);
 
-    const { error } = await signIn({ email, password });
+    try {
+      const { error: signInError } = await signIn({
+        email,
+        password,
+      });
 
-    if (error) {
-      setError(error.message);
-    } else {
-      navigate("/dashboard");
+      if (signInError) {
+        setError(signInError.message);
+        return;
+      }
+
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      console.error("Login error:", err);
+      setError("Something went wrong while signing in. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
     <div style={{ maxWidth: "420px", margin: "70px auto", padding: "0 20px" }}>
       <div className="card-box">
-        <span className="badge" style={{ marginBottom: "10px" }}>ProofOfWork</span>
+        <span className="badge" style={{ marginBottom: "10px" }}>
+          ProofOfWork
+        </span>
+
         <h2>Welcome Back</h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginBottom: "18px" }}>
+
+        <p
+          style={{
+            color: "var(--text-muted)",
+            fontSize: "0.9rem",
+            marginBottom: "18px",
+          }}
+        >
           Sign in to manage your proof-of-work portfolio
         </p>
 
         {error && (
           <div
+            role="alert"
             style={{
               padding: "10px 12px",
               borderRadius: "8px",
@@ -52,32 +77,58 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <form
+          onSubmit={handleSubmit}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
           <input
             type="email"
             placeholder="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
             required
+            disabled={loading}
           />
+
           <input
             type="password"
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
             required
+            disabled={loading}
           />
+
           <button
             type="submit"
             disabled={loading}
-            style={{ marginTop: "4px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
+            style={{
+              marginTop: "4px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+            }}
           >
             <LogIn size={16} />
             {loading ? "Signing in..." : "Log In"}
           </button>
         </form>
 
-        <p style={{ marginTop: "18px", fontSize: "0.9rem", color: "var(--text-muted)", textAlign: "center" }}>
+        <p
+          style={{
+            marginTop: "18px",
+            fontSize: "0.9rem",
+            color: "var(--text-muted)",
+            textAlign: "center",
+          }}
+        >
           Don&apos;t have an account? <Link to="/signup">Sign up</Link>
         </p>
       </div>

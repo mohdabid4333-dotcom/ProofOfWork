@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { UserPlus } from "lucide-react";
@@ -16,33 +17,80 @@ export default function SignupPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (loading) return;
+
     setError("");
     setMessage("");
+
+    const cleanName = fullName.trim();
+
+    if (!cleanName) {
+      setError("Please enter your full name.");
+      return;
+    }
+
+    if (cleanName.length > 100) {
+      setError("Your name must be 100 characters or fewer.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("Password must contain at least 6 characters.");
+      return;
+    }
+
     setLoading(true);
 
-    const { data, error } = await signUp({ fullName, email, password });
+    try {
+      const { data, error: signUpError } = await signUp({
+        fullName: cleanName,
+        email,
+        password,
+      });
 
-    if (error) {
-      setError(error.message);
-    } else if (!data.session) {
-      setMessage("Please check your email to confirm signup.");
-    } else {
-      navigate("/dashboard");
+      if (signUpError) {
+        setError(signUpError.message);
+        return;
+      }
+
+      if (data?.session) {
+        navigate("/dashboard", { replace: true });
+      } else {
+        setMessage(
+          "Your account has been created. Please check your email to confirm your signup before logging in."
+        );
+      }
+    } catch (err) {
+      console.error("Signup error:", err);
+      setError("Something went wrong while creating your account. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
     <div style={{ maxWidth: "420px", margin: "70px auto", padding: "0 20px" }}>
       <div className="card-box">
-        <span className="badge" style={{ marginBottom: "10px" }}>ProofOfWork</span>
+        <span className="badge" style={{ marginBottom: "10px" }}>
+          ProofOfWork
+        </span>
+
         <h2>Create Account</h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginBottom: "18px" }}>
+
+        <p
+          style={{
+            color: "var(--text-muted)",
+            fontSize: "0.9rem",
+            marginBottom: "18px",
+          }}
+        >
           Start building your public proof-of-work profile
         </p>
 
         {error && (
           <div
+            role="alert"
             style={{
               padding: "10px 12px",
               borderRadius: "8px",
@@ -59,6 +107,7 @@ export default function SignupPage() {
 
         {message && (
           <div
+            role="status"
             style={{
               padding: "10px 12px",
               borderRadius: "8px",
@@ -73,39 +122,70 @@ export default function SignupPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <form
+          onSubmit={handleSubmit}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
           <input
             type="text"
             placeholder="Full Name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
+            autoComplete="name"
+            maxLength={100}
             required
+            disabled={loading}
           />
+
           <input
             type="email"
             placeholder="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
             required
+            disabled={loading}
           />
+
           <input
             type="password"
             placeholder="Password (min 6 characters)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            minLength={6}
             required
+            disabled={loading}
           />
+
           <button
             type="submit"
             disabled={loading}
-            style={{ marginTop: "4px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
+            style={{
+              marginTop: "4px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+            }}
           >
             <UserPlus size={16} />
             {loading ? "Creating account..." : "Sign Up"}
           </button>
         </form>
 
-        <p style={{ marginTop: "18px", fontSize: "0.9rem", color: "var(--text-muted)", textAlign: "center" }}>
+        <p
+          style={{
+            marginTop: "18px",
+            fontSize: "0.9rem",
+            color: "var(--text-muted)",
+            textAlign: "center",
+          }}
+        >
           Already have an account? <Link to="/login">Log in</Link>
         </p>
       </div>
