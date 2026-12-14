@@ -17,6 +17,54 @@ import { useAuth } from "../context/AuthContext";
 
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9_-]{2,29}$/;
 
+const CATEGORIES = [
+  "Project",
+  "Certificate",
+  "Certification",
+  "Hackathon",
+  "Experience",
+];
+
+const EMPTY_ENTRY = {
+  title: "",
+  category: "Project",
+  description: "",
+  evidence_url: "",
+};
+
+function validateEntry(entry) {
+  const title = entry.title.trim();
+  const description = entry.description.trim();
+  const evidenceUrl = entry.evidence_url.trim();
+
+  if (!title) return "Please enter an entry title.";
+  if (title.length > 120) {
+    return "Title must be 120 characters or fewer.";
+  }
+
+  if (!CATEGORIES.includes(entry.category)) {
+    return "Please select a valid category.";
+  }
+
+  if (description.length > 2000) {
+    return "Description must be 2,000 characters or fewer.";
+  }
+
+  if (evidenceUrl) {
+    try {
+      const url = new URL(evidenceUrl);
+
+      if (!["http:", "https:"].includes(url.protocol)) {
+        return "Evidence URL must start with http:// or https://.";
+      }
+    } catch {
+      return "Please enter a valid evidence URL.";
+    }
+  }
+
+  return "";
+}
+
 export default function DashboardPage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -30,24 +78,12 @@ export default function DashboardPage() {
   });
 
   const [entries, setEntries] = useState([]);
-
-  const [newEntry, setNewEntry] = useState({
-    title: "",
-    category: "Project",
-    description: "",
-    evidence_url: "",
-  });
+  const [newEntry, setNewEntry] = useState({ ...EMPTY_ENTRY });
+  const [editForm, setEditForm] = useState({ ...EMPTY_ENTRY });
 
   const [editingId, setEditingId] = useState(null);
-
-  const [editForm, setEditForm] = useState({
-    title: "",
-    category: "Project",
-    description: "",
-    evidence_url: "",
-  });
-
   const [statusMsg, setStatusMsg] = useState("");
+  const [statusType, setStatusType] = useState("success");
   const [copied, setCopied] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -55,6 +91,14 @@ export default function DashboardPage() {
   const [retryCount, setRetryCount] = useState(0);
 
   const [profileSaving, setProfileSaving] = useState(false);
+  const [entrySaving, setEntrySaving] = useState(false);
+  const [entryUpdating, setEntryUpdating] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const showStatus = (message, type = "success") => {
+    setStatusMsg(message);
+    setStatusType(type);
+  };
 
   // Load profile and portfolio entries.
   useEffect(() => {
@@ -71,16 +115,12 @@ export default function DashboardPage() {
 
         const { data: profileData, error: profileError } = await supabase
           .from("profiles")
-          .select(
-            "id, full_name, username, bio, skills, is_published"
-          )
+          .select("id, full_name, username, bio, skills, is_published")
           .eq("id", user.id)
           .maybeSingle();
 
         if (profileError) {
-          throw new Error(
-            `Could not load your profile: ${profileError.message}`
-          );
+          throw new Error(`Could not load your profile: ${profileError.message}`);
         }
 
         if (!profileData) {
@@ -125,9 +165,7 @@ export default function DashboardPage() {
           );
         }
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       }
     };
 
@@ -142,7 +180,7 @@ export default function DashboardPage() {
     setRetryCount((count) => count + 1);
   };
 
-  // Save profile with validation and error handling.
+  // Save profile.
   const handleProfileSave = async (e) => {
     e.preventDefault();
 
@@ -155,32 +193,33 @@ export default function DashboardPage() {
     const cleanBio = profile.bio.trim();
 
     if (!cleanName) {
-      setStatusMsg("Error: Please enter your full name.");
+      showStatus("Please enter your full name.", "error");
       return;
     }
 
     if (cleanName.length > 100) {
-      setStatusMsg("Error: Your name must be 100 characters or fewer.");
+      showStatus("Your name must be 100 characters or fewer.", "error");
       return;
     }
 
-    // Username can remain empty while the portfolio is unpublished.
     if (cleanUsername && !USERNAME_REGEX.test(cleanUsername)) {
-      setStatusMsg(
-        "Error: Username must be 3–30 characters, start with a letter or number, and contain only lowercase letters, numbers, underscores or hyphens."
+      showStatus(
+        "Username must be 3–30 characters, start with a letter or number, and contain only lowercase letters, numbers, underscores or hyphens.",
+        "error"
       );
       return;
     }
 
     if (profile.is_published && !cleanUsername) {
-      setStatusMsg(
-        "Error: Choose a valid username before publishing your portfolio."
+      showStatus(
+        "Choose a valid username before publishing your portfolio.",
+        "error"
       );
       return;
     }
 
     if (cleanBio.length > 500) {
-      setStatusMsg("Error: Your bio must be 500 characters or fewer.");
+      showStatus("Your bio must be 500 characters or fewer.", "error");
       return;
     }
 
@@ -202,18 +241,13 @@ export default function DashboardPage() {
           is_published: profile.is_published,
         })
         .eq("id", user.id)
-        .select(
-          "id, full_name, username, bio, skills, is_published"
-        )
+        .select("id, full_name, username, bio, skills, is_published")
         .single();
 
       if (error) {
         if (error.code === "23505") {
-          throw new Error(
-            "This username is already taken. Please choose another one."
-          );
+          throw new Error("This username is already taken. Choose another one.");
         }
-
         throw error;
       }
 
@@ -221,60 +255,70 @@ export default function DashboardPage() {
         full_name: data.full_name || "",
         username: data.username || "",
         bio: data.bio || "",
-        skills: Array.isArray(data.skills)
-          ? data.skills.join(", ")
-          : "",
+        skills: Array.isArray(data.skills) ? data.skills.join(", ") : "",
         is_published: data.is_published ?? false,
       });
 
-      setStatusMsg("Profile saved successfully!");
+      showStatus("Profile saved successfully!");
     } catch (error) {
       console.error("Profile save error:", error);
-
-      setStatusMsg(
-        "Error saving profile: " +
-          (error.message || "Something went wrong. Please try again.")
+      showStatus(
+        `Error saving profile: ${error.message || "Please try again."}`,
+        "error"
       );
     } finally {
       setProfileSaving(false);
     }
   };
 
-  // Add portfolio entry.
+  // Create a portfolio entry.
   const handleAddEntry = async (e) => {
     e.preventDefault();
+
+    if (entrySaving) return;
+
+    const validationError = validateEntry(newEntry);
+
+    if (validationError) {
+      showStatus(validationError, "error");
+      return;
+    }
+
+    setEntrySaving(true);
     setStatusMsg("");
 
-    const { data, error } = await supabase
-      .from("portfolio_entries")
-      .insert([
-        {
-          title: newEntry.title,
-          category: newEntry.category,
-          description: newEntry.description,
-          evidence_url: newEntry.evidence_url || null,
+    try {
+      const { data, error } = await supabase
+        .from("portfolio_entries")
+        .insert({
           user_id: user.id,
-        },
-      ])
-      .select()
-      .single();
+          title: newEntry.title.trim(),
+          category: newEntry.category,
+          description: newEntry.description.trim(),
+          evidence_url: newEntry.evidence_url.trim() || null,
+        })
+        .select(
+          "id, user_id, category, title, description, evidence_url, sort_order, created_at, updated_at"
+        )
+        .single();
 
-    if (error) {
-      setStatusMsg("Error adding entry: " + error.message);
-    } else {
+      if (error) throw error;
+
       setEntries((previousEntries) => [data, ...previousEntries]);
-
-      setNewEntry({
-        title: "",
-        category: "Project",
-        description: "",
-        evidence_url: "",
-      });
-
-      setStatusMsg("Proof of work added!");
+      setNewEntry({ ...EMPTY_ENTRY });
+      showStatus("Portfolio entry added successfully!");
+    } catch (error) {
+      console.error("Entry creation error:", error);
+      showStatus(
+        `Error adding entry: ${error.message || "Please try again."}`,
+        "error"
+      );
+    } finally {
+      setEntrySaving(false);
     }
   };
 
+  // Begin editing an entry.
   const startEditing = (item) => {
     setEditingId(item.id);
 
@@ -284,77 +328,119 @@ export default function DashboardPage() {
       description: item.description || "",
       evidence_url: item.evidence_url || "",
     });
+
+    setStatusMsg("");
   };
 
   const cancelEditing = () => {
     setEditingId(null);
+    setEditForm({ ...EMPTY_ENTRY });
   };
 
-  // Update portfolio entry.
+  // Save changes to an existing entry.
   const handleUpdateEntry = async (e, id) => {
     e.preventDefault();
+
+    if (entryUpdating) return;
+
+    const validationError = validateEntry(editForm);
+
+    if (validationError) {
+      showStatus(validationError, "error");
+      return;
+    }
+
+    setEntryUpdating(true);
     setStatusMsg("");
 
-    const { data, error } = await supabase
-      .from("portfolio_entries")
-      .update({
-        title: editForm.title,
-        category: editForm.category,
-        description: editForm.description,
-        evidence_url: editForm.evidence_url || null,
-      })
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .select()
-      .single();
+    try {
+      const { data, error } = await supabase
+        .from("portfolio_entries")
+        .update({
+          title: editForm.title.trim(),
+          category: editForm.category,
+          description: editForm.description.trim(),
+          evidence_url: editForm.evidence_url.trim() || null,
+        })
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .select(
+          "id, user_id, category, title, description, evidence_url, sort_order, created_at, updated_at"
+        )
+        .single();
 
-    if (error) {
-      setStatusMsg("Error updating entry: " + error.message);
-    } else {
+      if (error) throw error;
+
       setEntries((previousEntries) =>
         previousEntries.map((item) => (item.id === id ? data : item))
       );
 
       setEditingId(null);
-      setStatusMsg("Entry updated successfully!");
+      setEditForm({ ...EMPTY_ENTRY });
+      showStatus("Portfolio entry updated successfully!");
+    } catch (error) {
+      console.error("Entry update error:", error);
+      showStatus(
+        `Error updating entry: ${error.message || "Please try again."}`,
+        "error"
+      );
+    } finally {
+      setEntryUpdating(false);
     }
   };
 
-  // Delete portfolio entry.
+  // Delete an entry.
   const handleDeleteEntry = async (id) => {
+    if (deletingId) return;
+
     const confirmed = window.confirm(
-      "Are you sure you want to delete this portfolio entry?"
+      "Are you sure you want to permanently delete this portfolio entry?"
     );
 
     if (!confirmed) return;
 
+    setDeletingId(id);
     setStatusMsg("");
 
-    const { error } = await supabase
-      .from("portfolio_entries")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.id);
+    try {
+      const { data, error } = await supabase
+        .from("portfolio_entries")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .select("id");
 
-    if (error) {
-      setStatusMsg("Error deleting entry: " + error.message);
-    } else {
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "The entry was not deleted. It may no longer exist or you may not have permission."
+        );
+      }
+
       setEntries((previousEntries) =>
         previousEntries.filter((item) => item.id !== id)
       );
 
       if (editingId === id) {
         setEditingId(null);
+        setEditForm({ ...EMPTY_ENTRY });
       }
 
-      setStatusMsg("Entry deleted.");
+      showStatus("Portfolio entry deleted successfully!");
+    } catch (error) {
+      console.error("Entry deletion error:", error);
+      showStatus(
+        `Error deleting entry: ${error.message || "Please try again."}`,
+        "error"
+      );
+    } finally {
+      setDeletingId(null);
     }
   };
 
   const cleanUsername = profile.username.trim().toLowerCase();
-
   const validUsername = USERNAME_REGEX.test(cleanUsername);
-
   const publicPath = validUsername ? `/u/${cleanUsername}` : "";
 
   const publicUrl =
@@ -368,11 +454,11 @@ export default function DashboardPage() {
     try {
       await navigator.clipboard.writeText(publicUrl);
       setCopied(true);
-
-      setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setStatusMsg(
-        "Could not copy link automatically. Please copy it manually."
+      showStatus(
+        "Could not copy the link automatically. Please copy it manually.",
+        "error"
       );
     }
   };
@@ -382,18 +468,17 @@ export default function DashboardPage() {
       const { error } = await signOut();
 
       if (error) {
-        setStatusMsg("Error logging out: " + error.message);
+        showStatus(`Error logging out: ${error.message}`, "error");
         return;
       }
 
       navigate("/login", { replace: true });
     } catch (error) {
       console.error("Logout error:", error);
-      setStatusMsg("Error logging out. Please try again.");
+      showStatus("Error logging out. Please try again.", "error");
     }
   };
 
-  // Initial loading state.
   if (loading) {
     return (
       <p style={{ padding: "2rem", textAlign: "center" }}>
@@ -402,30 +487,14 @@ export default function DashboardPage() {
     );
   }
 
-  // Dashboard loading error state.
   if (loadError) {
     return (
-      <div
-        style={{
-          maxWidth: "600px",
-          margin: "70px auto",
-          padding: "0 20px",
-        }}
-      >
+      <div style={{ maxWidth: "600px", margin: "70px auto", padding: "0 20px" }}>
         <div className="card-box">
           <h2>Unable to Load Dashboard</h2>
-
-          <p
-            role="alert"
-            style={{
-              color: "#f87171",
-              margin: "14px 0 20px",
-              lineHeight: 1.6,
-            }}
-          >
+          <p role="alert" style={{ color: "#f87171", margin: "14px 0 20px" }}>
             {loadError}
           </p>
-
           <button type="button" onClick={handleRetry}>
             Try Again
           </button>
@@ -435,14 +504,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <div
-      style={{
-        maxWidth: "760px",
-        margin: "40px auto",
-        padding: "0 20px",
-      }}
-    >
-      {/* Top Header */}
+    <div style={{ maxWidth: "760px", margin: "40px auto", padding: "0 20px" }}>
+      {/* Header */}
       <div
         style={{
           display: "flex",
@@ -455,7 +518,6 @@ export default function DashboardPage() {
       >
         <div>
           <h2>Proof-of-Work Dashboard</h2>
-
           <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
             Manage your public profile and portfolio entries
           </p>
@@ -465,11 +527,7 @@ export default function DashboardPage() {
           type="button"
           onClick={handleLogout}
           className="btn-secondary"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-          }}
+          style={{ display: "flex", alignItems: "center", gap: "6px" }}
         >
           <LogOut size={16} /> Log Out
         </button>
@@ -477,17 +535,16 @@ export default function DashboardPage() {
 
       {statusMsg && (
         <div
-          role="status"
+          role={statusType === "error" ? "alert" : "status"}
           style={{
             padding: "12px 16px",
             borderRadius: "8px",
             marginBottom: "20px",
-            backgroundColor: statusMsg.startsWith("Error")
-              ? "rgba(239,68,68,0.15)"
-              : "rgba(16,185,129,0.15)",
-            color: statusMsg.startsWith("Error")
-              ? "#f87171"
-              : "#34d399",
+            backgroundColor:
+              statusType === "error"
+                ? "rgba(239,68,68,0.15)"
+                : "rgba(16,185,129,0.15)",
+            color: statusType === "error" ? "#f87171" : "#34d399",
             border: "1px solid currentColor",
             fontSize: "0.9rem",
           }}
@@ -496,31 +553,21 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Profile Section */}
+      {/* Profile */}
       <div className="card-box">
-        <h3
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-          }}
-        >
+        <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <UserCheck size={18} color="#818cf8" />
           Public Profile Details
         </h3>
 
         <form
           onSubmit={handleProfileSave}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
+          style={{ display: "flex", flexDirection: "column", gap: "12px" }}
         >
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
               gap: "12px",
             }}
           >
@@ -550,13 +597,7 @@ export default function DashboardPage() {
             />
           </div>
 
-          <p
-            style={{
-              margin: "-4px 0 0",
-              fontSize: "0.8rem",
-              color: "var(--text-muted)",
-            }}
-          >
+          <p style={{ margin: "-4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}>
             Username: 3–30 characters. Start with a letter or number.
             Use lowercase letters, numbers, underscores or hyphens.
           </p>
@@ -575,21 +616,12 @@ export default function DashboardPage() {
             placeholder="Short Bio"
             rows="3"
             value={profile.bio}
-            onChange={(e) =>
-              setProfile({ ...profile, bio: e.target.value })
-            }
+            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
             maxLength={500}
             disabled={profileSaving}
           />
 
-          <p
-            style={{
-              margin: "-6px 0 0",
-              fontSize: "0.8rem",
-              color: "var(--text-muted)",
-              textAlign: "right",
-            }}
-          >
+          <p style={{ margin: "-6px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}>
             {profile.bio.length}/500 characters
           </p>
 
@@ -608,41 +640,30 @@ export default function DashboardPage() {
               checked={profile.is_published}
               disabled={profileSaving}
               onChange={(e) => {
-                if (e.target.checked) {
-                  const username = profile.username.trim().toLowerCase();
-
-                  if (!USERNAME_REGEX.test(username)) {
-                    setStatusMsg(
-                      "Error: Enter a valid username before publishing your portfolio."
-                    );
-                    return;
-                  }
+                if (
+                  e.target.checked &&
+                  !USERNAME_REGEX.test(profile.username.trim().toLowerCase())
+                ) {
+                  showStatus(
+                    "Enter a valid username before publishing your portfolio.",
+                    "error"
+                  );
+                  return;
                 }
 
                 setStatusMsg("");
-
-                setProfile({
-                  ...profile,
-                  is_published: e.target.checked,
-                });
+                setProfile({ ...profile, is_published: e.target.checked });
               }}
               style={{ width: "auto" }}
             />
-
-            Publish my portfolio publicly (/u/
-            {profile.username || "username"})
+            Publish my portfolio publicly (/u/{profile.username || "username"})
           </label>
 
-          <button
-            type="submit"
-            disabled={profileSaving}
-            style={{ alignSelf: "flex-start" }}
-          >
+          <button type="submit" disabled={profileSaving} style={{ alignSelf: "flex-start" }}>
             {profileSaving ? "Saving Profile..." : "Save Profile"}
           </button>
         </form>
 
-        {/* Share Bar */}
         {validUsername && (
           <div
             style={{
@@ -658,28 +679,20 @@ export default function DashboardPage() {
           >
             <div style={{ fontSize: "0.88rem", color: "var(--text-muted)" }}>
               Public link:{" "}
-              <strong style={{ color: "var(--text-main)" }}>
-                {publicUrl}
-              </strong>
-
+              <strong style={{ color: "var(--text-main)" }}>{publicUrl}</strong>
               {!profile.is_published && (
                 <span style={{ marginLeft: "8px", color: "#fbbf24" }}>
-                  (Draft — save with Publish enabled to make public)
+                  (Draft — not public)
                 </span>
               )}
             </div>
 
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <button
                 type="button"
                 onClick={handleCopyLink}
                 className="btn-secondary"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "0.5rem 0.9rem",
-                }}
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
                 {copied ? <Check size={15} /> : <Copy size={15} />}
                 {copied ? "Copied!" : "Copy Link"}
@@ -711,26 +724,16 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Add Proof of Work Section */}
+      {/* Add Entry */}
       <div className="card-box">
-        <h3
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-          }}
-        >
+        <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <PlusCircle size={18} color="#818cf8" />
           Add New Proof of Work
         </h3>
 
         <form
           onSubmit={handleAddEntry}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
+          style={{ display: "flex", flexDirection: "column", gap: "12px" }}
         >
           <div
             style={{
@@ -741,12 +744,14 @@ export default function DashboardPage() {
           >
             <input
               type="text"
-              placeholder="Title (e.g. E-Commerce React App)"
+              placeholder="Title (max 120 characters)"
               value={newEntry.title}
               onChange={(e) =>
                 setNewEntry({ ...newEntry, title: e.target.value })
               }
+              maxLength={120}
               required
+              disabled={entrySaving}
             />
 
             <select
@@ -754,11 +759,13 @@ export default function DashboardPage() {
               onChange={(e) =>
                 setNewEntry({ ...newEntry, category: e.target.value })
               }
+              disabled={entrySaving}
             >
-              <option value="Project">Project</option>
-              <option value="Certification">Certification</option>
-              <option value="Hackathon">Hackathon</option>
-              <option value="Experience">Experience</option>
+              {CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -769,61 +776,47 @@ export default function DashboardPage() {
             onChange={(e) =>
               setNewEntry({ ...newEntry, description: e.target.value })
             }
-            required
+            maxLength={2000}
+            disabled={entrySaving}
           />
+
+          <p style={{ margin: "-6px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}>
+            {newEntry.description.length}/2000 characters
+          </p>
 
           <input
             type="url"
-            placeholder="Evidence URL (GitHub repo, Live link, or Certificate — optional)"
+            placeholder="Evidence URL (GitHub repo, live link or certificate — optional)"
             value={newEntry.evidence_url}
             onChange={(e) =>
               setNewEntry({ ...newEntry, evidence_url: e.target.value })
             }
+            disabled={entrySaving}
           />
 
-          <button type="submit" style={{ alignSelf: "flex-start" }}>
-            Publish Entry
+          <button type="submit" disabled={entrySaving} style={{ alignSelf: "flex-start" }}>
+            {entrySaving ? "Adding Entry..." : "Add Portfolio Entry"}
           </button>
         </form>
       </div>
 
-      {/* Existing Entries List */}
+      {/* Existing Entries */}
       <h3 style={{ marginTop: "28px" }}>
         Your Portfolio Entries ({entries.length})
       </h3>
 
       {entries.length === 0 ? (
-        <div
-          className="card-box"
-          style={{
-            textAlign: "center",
-            color: "var(--text-muted)",
-          }}
-        >
+        <div className="card-box" style={{ textAlign: "center", color: "var(--text-muted)" }}>
           No entries yet. Add your first proof of work above!
         </div>
       ) : (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "14px",
-          }}
-        >
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           {entries.map((item) => (
-            <div
-              key={item.id}
-              className="card-box"
-              style={{ marginBottom: 0 }}
-            >
+            <div key={item.id} className="card-box" style={{ marginBottom: 0 }}>
               {editingId === item.id ? (
                 <form
                   onSubmit={(e) => handleUpdateEntry(e, item.id)}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "12px",
-                  }}
+                  style={{ display: "flex", flexDirection: "column", gap: "12px" }}
                 >
                   <div
                     style={{
@@ -834,30 +827,28 @@ export default function DashboardPage() {
                   >
                     <input
                       type="text"
-                      placeholder="Title"
+                      placeholder="Title (max 120 characters)"
                       value={editForm.title}
                       onChange={(e) =>
-                        setEditForm({
-                          ...editForm,
-                          title: e.target.value,
-                        })
+                        setEditForm({ ...editForm, title: e.target.value })
                       }
+                      maxLength={120}
                       required
+                      disabled={entryUpdating}
                     />
 
                     <select
                       value={editForm.category}
                       onChange={(e) =>
-                        setEditForm({
-                          ...editForm,
-                          category: e.target.value,
-                        })
+                        setEditForm({ ...editForm, category: e.target.value })
                       }
+                      disabled={entryUpdating}
                     >
-                      <option value="Project">Project</option>
-                      <option value="Certification">Certification</option>
-                      <option value="Hackathon">Hackathon</option>
-                      <option value="Experience">Experience</option>
+                      {CATEGORIES.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -866,47 +857,38 @@ export default function DashboardPage() {
                     rows="3"
                     value={editForm.description}
                     onChange={(e) =>
-                      setEditForm({
-                        ...editForm,
-                        description: e.target.value,
-                      })
+                      setEditForm({ ...editForm, description: e.target.value })
                     }
-                    required
+                    maxLength={2000}
+                    disabled={entryUpdating}
                   />
+
+                  <p style={{ margin: "-6px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}>
+                    {editForm.description.length}/2000 characters
+                  </p>
 
                   <input
                     type="url"
                     placeholder="Evidence URL (optional)"
                     value={editForm.evidence_url}
                     onChange={(e) =>
-                      setEditForm({
-                        ...editForm,
-                        evidence_url: e.target.value,
-                      })
+                      setEditForm({ ...editForm, evidence_url: e.target.value })
                     }
+                    disabled={entryUpdating}
                   />
 
-                  <div style={{ display: "flex", gap: "8px" }}>
-                    <button
-                      type="submit"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                      }}
-                    >
-                      <Check size={15} /> Save Changes
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <button type="submit" disabled={entryUpdating} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                      <Check size={15} />
+                      {entryUpdating ? "Saving..." : "Save Changes"}
                     </button>
 
                     <button
                       type="button"
                       onClick={cancelEditing}
                       className="btn-secondary"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                      }}
+                      disabled={entryUpdating}
+                      style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
                     >
                       <X size={15} /> Cancel
                     </button>
@@ -922,7 +904,7 @@ export default function DashboardPage() {
                       gap: "12px",
                     }}
                   >
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div
                         style={{
                           display: "flex",
@@ -932,10 +914,7 @@ export default function DashboardPage() {
                           marginBottom: "6px",
                         }}
                       >
-                        <strong style={{ fontSize: "1.05rem" }}>
-                          {item.title}
-                        </strong>
-
+                        <strong style={{ fontSize: "1.05rem" }}>{item.title}</strong>
                         <span className="badge">{item.category}</span>
 
                         <span
@@ -944,43 +923,30 @@ export default function DashboardPage() {
                             backgroundColor: item.evidence_url
                               ? "rgba(16,185,129,0.15)"
                               : "rgba(161,161,170,0.15)",
-                            color: item.evidence_url
-                              ? "#34d399"
-                              : "#a1a1aa",
+                            color: item.evidence_url ? "#34d399" : "#a1a1aa",
                             borderColor: item.evidence_url
                               ? "rgba(16,185,129,0.35)"
                               : "rgba(161,161,170,0.3)",
                           }}
                         >
-                          {item.evidence_url
-                            ? "Evidence linked"
-                            : "Self-reported"}
+                          {item.evidence_url ? "Evidence linked" : "Self-reported"}
                         </span>
                       </div>
 
-                      <p
-                        style={{
-                          color: "var(--text-muted)",
-                          fontSize: "0.93rem",
-                        }}
-                      >
+                      <p style={{ color: "var(--text-muted)", fontSize: "0.93rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                         {item.description}
                       </p>
                     </div>
 
-                    <div style={{ display: "flex", gap: "6px" }}>
+                    <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
                       <button
                         type="button"
                         onClick={() => startEditing(item)}
                         className="btn-secondary"
-                        style={{
-                          padding: "6px 10px",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "4px",
-                        }}
+                        disabled={Boolean(deletingId)}
                         title="Edit entry"
                         aria-label={`Edit ${item.title}`}
+                        style={{ padding: "6px 10px" }}
                       >
                         <Pencil size={15} />
                       </button>
@@ -989,38 +955,23 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => handleDeleteEntry(item.id)}
                         className="btn-danger"
-                        style={{
-                          padding: "6px 10px",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "4px",
-                        }}
+                        disabled={Boolean(deletingId)}
                         title="Delete entry"
                         aria-label={`Delete ${item.title}`}
+                        style={{ padding: "6px 10px" }}
                       >
-                        <Trash2 size={15} />
+                        {deletingId === item.id ? "..." : <Trash2 size={15} />}
                       </button>
                     </div>
                   </div>
 
                   {item.evidence_url && (
-                    <div
-                      style={{
-                        marginTop: "12px",
-                        paddingTop: "10px",
-                        borderTop: "1px solid var(--border-subtle)",
-                      }}
-                    >
+                    <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border-subtle)" }}>
                       <a
                         href={item.evidence_url}
                         target="_blank"
-                        rel="noreferrer"
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px",
-                          fontSize: "0.88rem",
-                        }}
+                        rel="noopener noreferrer"
+                        style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "0.88rem" }}
                       >
                         View Evidence <ExternalLink size={14} />
                       </a>
