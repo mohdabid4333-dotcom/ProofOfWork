@@ -15,6 +15,8 @@ import {
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 
+const USERNAME_REGEX = /^[a-z0-9][a-z0-9_-]{2,29}$/;
+
 export default function DashboardPage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -52,6 +54,8 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
 
+  const [profileSaving, setProfileSaving] = useState(false);
+
   // Load profile and portfolio entries.
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +69,6 @@ export default function DashboardPage() {
           throw new Error("You must be logged in to access the dashboard.");
         }
 
-        // Fetch the current user's profile.
         const { data: profileData, error: profileError } = await supabase
           .from("profiles")
           .select(
@@ -86,7 +89,6 @@ export default function DashboardPage() {
           );
         }
 
-        // Fetch the current user's portfolio entries.
         const { data: entriesData, error: entriesError } = await supabase
           .from("portfolio_entries")
           .select(
@@ -101,7 +103,6 @@ export default function DashboardPage() {
           );
         }
 
-        // Do not update state if the component has unmounted.
         if (cancelled) return;
 
         setProfile({
@@ -141,31 +142,105 @@ export default function DashboardPage() {
     setRetryCount((count) => count + 1);
   };
 
+  // Save profile with validation and error handling.
   const handleProfileSave = async (e) => {
     e.preventDefault();
+
+    if (profileSaving) return;
+
     setStatusMsg("");
+
+    const cleanName = profile.full_name.trim();
+    const cleanUsername = profile.username.trim().toLowerCase();
+    const cleanBio = profile.bio.trim();
+
+    if (!cleanName) {
+      setStatusMsg("Error: Please enter your full name.");
+      return;
+    }
+
+    if (cleanName.length > 100) {
+      setStatusMsg("Error: Your name must be 100 characters or fewer.");
+      return;
+    }
+
+    // Username can remain empty while the portfolio is unpublished.
+    if (cleanUsername && !USERNAME_REGEX.test(cleanUsername)) {
+      setStatusMsg(
+        "Error: Username must be 3–30 characters, start with a letter or number, and contain only lowercase letters, numbers, underscores or hyphens."
+      );
+      return;
+    }
+
+    if (profile.is_published && !cleanUsername) {
+      setStatusMsg(
+        "Error: Choose a valid username before publishing your portfolio."
+      );
+      return;
+    }
+
+    if (cleanBio.length > 500) {
+      setStatusMsg("Error: Your bio must be 500 characters or fewer.");
+      return;
+    }
 
     const skillsArray = profile.skills
       .split(",")
       .map((skill) => skill.trim())
       .filter(Boolean);
 
-    const { error } = await supabase.from("profiles").upsert({
-      id: user.id,
-      full_name: profile.full_name,
-      username: profile.username.toLowerCase().trim(),
-      bio: profile.bio,
-      skills: skillsArray,
-      is_published: profile.is_published,
-    });
+    setProfileSaving(true);
 
-    if (error) {
-      setStatusMsg("Error saving profile: " + error.message);
-    } else {
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({
+          full_name: cleanName,
+          username: cleanUsername || null,
+          bio: cleanBio,
+          skills: skillsArray,
+          is_published: profile.is_published,
+        })
+        .eq("id", user.id)
+        .select(
+          "id, full_name, username, bio, skills, is_published"
+        )
+        .single();
+
+      if (error) {
+        if (error.code === "23505") {
+          throw new Error(
+            "This username is already taken. Please choose another one."
+          );
+        }
+
+        throw error;
+      }
+
+      setProfile({
+        full_name: data.full_name || "",
+        username: data.username || "",
+        bio: data.bio || "",
+        skills: Array.isArray(data.skills)
+          ? data.skills.join(", ")
+          : "",
+        is_published: data.is_published ?? false,
+      });
+
       setStatusMsg("Profile saved successfully!");
+    } catch (error) {
+      console.error("Profile save error:", error);
+
+      setStatusMsg(
+        "Error saving profile: " +
+          (error.message || "Something went wrong. Please try again.")
+      );
+    } finally {
+      setProfileSaving(false);
     }
   };
 
+  // Add portfolio entry.
   const handleAddEntry = async (e) => {
     e.preventDefault();
     setStatusMsg("");
@@ -215,6 +290,7 @@ export default function DashboardPage() {
     setEditingId(null);
   };
 
+  // Update portfolio entry.
   const handleUpdateEntry = async (e, id) => {
     e.preventDefault();
     setStatusMsg("");
@@ -244,7 +320,14 @@ export default function DashboardPage() {
     }
   };
 
+  // Delete portfolio entry.
   const handleDeleteEntry = async (id) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this portfolio entry?"
+    );
+
+    if (!confirmed) return;
+
     setStatusMsg("");
 
     const { error } = await supabase
@@ -268,8 +351,11 @@ export default function DashboardPage() {
     }
   };
 
-  const cleanUsername = profile.username.toLowerCase().trim();
-  const publicPath = cleanUsername ? `/u/${cleanUsername}` : "";
+  const cleanUsername = profile.username.trim().toLowerCase();
+
+  const validUsername = USERNAME_REGEX.test(cleanUsername);
+
+  const publicPath = validUsername ? `/u/${cleanUsername}` : "";
 
   const publicUrl =
     typeof window !== "undefined" && publicPath
@@ -292,14 +378,19 @@ export default function DashboardPage() {
   };
 
   const handleLogout = async () => {
-    const { error } = await signOut();
+    try {
+      const { error } = await signOut();
 
-    if (error) {
-      setStatusMsg("Error logging out: " + error.message);
-      return;
+      if (error) {
+        setStatusMsg("Error logging out: " + error.message);
+        return;
+      }
+
+      navigate("/login", { replace: true });
+    } catch (error) {
+      console.error("Logout error:", error);
+      setStatusMsg("Error logging out. Please try again.");
     }
-
-    navigate("/login", { replace: true });
   };
 
   // Initial loading state.
@@ -440,7 +531,9 @@ export default function DashboardPage() {
               onChange={(e) =>
                 setProfile({ ...profile, full_name: e.target.value })
               }
+              maxLength={100}
               required
+              disabled={profileSaving}
             />
 
             <input
@@ -450,9 +543,23 @@ export default function DashboardPage() {
               onChange={(e) =>
                 setProfile({ ...profile, username: e.target.value })
               }
-              required
+              minLength={3}
+              maxLength={30}
+              autoComplete="username"
+              disabled={profileSaving}
             />
           </div>
+
+          <p
+            style={{
+              margin: "-4px 0 0",
+              fontSize: "0.8rem",
+              color: "var(--text-muted)",
+            }}
+          >
+            Username: 3–30 characters. Start with a letter or number.
+            Use lowercase letters, numbers, underscores or hyphens.
+          </p>
 
           <input
             type="text"
@@ -461,6 +568,7 @@ export default function DashboardPage() {
             onChange={(e) =>
               setProfile({ ...profile, skills: e.target.value })
             }
+            disabled={profileSaving}
           />
 
           <textarea
@@ -470,7 +578,20 @@ export default function DashboardPage() {
             onChange={(e) =>
               setProfile({ ...profile, bio: e.target.value })
             }
+            maxLength={500}
+            disabled={profileSaving}
           />
+
+          <p
+            style={{
+              margin: "-6px 0 0",
+              fontSize: "0.8rem",
+              color: "var(--text-muted)",
+              textAlign: "right",
+            }}
+          >
+            {profile.bio.length}/500 characters
+          </p>
 
           <label
             style={{
@@ -485,12 +606,26 @@ export default function DashboardPage() {
             <input
               type="checkbox"
               checked={profile.is_published}
-              onChange={(e) =>
+              disabled={profileSaving}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  const username = profile.username.trim().toLowerCase();
+
+                  if (!USERNAME_REGEX.test(username)) {
+                    setStatusMsg(
+                      "Error: Enter a valid username before publishing your portfolio."
+                    );
+                    return;
+                  }
+                }
+
+                setStatusMsg("");
+
                 setProfile({
                   ...profile,
                   is_published: e.target.checked,
-                })
-              }
+                });
+              }}
               style={{ width: "auto" }}
             />
 
@@ -498,13 +633,17 @@ export default function DashboardPage() {
             {profile.username || "username"})
           </label>
 
-          <button type="submit" style={{ alignSelf: "flex-start" }}>
-            Save Profile
+          <button
+            type="submit"
+            disabled={profileSaving}
+            style={{ alignSelf: "flex-start" }}
+          >
+            {profileSaving ? "Saving Profile..." : "Save Profile"}
           </button>
         </form>
 
         {/* Share Bar */}
-        {cleanUsername && (
+        {validUsername && (
           <div
             style={{
               marginTop: "16px",
@@ -525,7 +664,7 @@ export default function DashboardPage() {
 
               {!profile.is_published && (
                 <span style={{ marginLeft: "8px", color: "#fbbf24" }}>
-                  (Draft — tick Publish above to make public)
+                  (Draft — save with Publish enabled to make public)
                 </span>
               )}
             </div>
@@ -546,25 +685,27 @@ export default function DashboardPage() {
                 {copied ? "Copied!" : "Copy Link"}
               </button>
 
-              <a
-                href={publicPath}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "0.5rem 0.9rem",
-                  backgroundColor: "var(--accent)",
-                  color: "#ffffff",
-                  borderRadius: "8px",
-                  fontSize: "0.9rem",
-                  fontWeight: 600,
-                  textDecoration: "none",
-                }}
-              >
-                Open Portfolio <ExternalLink size={15} />
-              </a>
+              {profile.is_published && (
+                <a
+                  href={publicPath}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "0.5rem 0.9rem",
+                    backgroundColor: "var(--accent)",
+                    color: "#ffffff",
+                    borderRadius: "8px",
+                    fontSize: "0.9rem",
+                    fontWeight: 600,
+                    textDecoration: "none",
+                  }}
+                >
+                  Open Portfolio <ExternalLink size={15} />
+                </a>
+              )}
             </div>
           </div>
         )}
@@ -648,7 +789,7 @@ export default function DashboardPage() {
 
       {/* Existing Entries List */}
       <h3 style={{ marginTop: "28px" }}>
-        Your Published Entries ({entries.length})
+        Your Portfolio Entries ({entries.length})
       </h3>
 
       {entries.length === 0 ? (
