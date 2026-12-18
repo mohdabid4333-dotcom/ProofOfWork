@@ -79,17 +79,19 @@ export default function SignupPage() {
         <h2>Create Account</h2>
 
         <p
+          id="signup-description"
           style={{
             color: "var(--text-muted)",
             fontSize: "0.9rem",
             marginBottom: "18px",
           }}
         >
-          Start building your public proof-of-work profile
+          Start building your public proof-of-work profile.
         </p>
 
         {error && (
           <div
+            id="signup-error"
             role="alert"
             style={{
               padding: "10px 12px",
@@ -107,7 +109,10 @@ export default function SignupPage() {
 
         {message && (
           <div
+            id="signup-success"
             role="status"
+            aria-live="polite"
+            aria-atomic="true"
             style={{
               padding: "10px 12px",
               borderRadius: "8px",
@@ -124,43 +129,77 @@ export default function SignupPage() {
 
         <form
           onSubmit={handleSubmit}
+          aria-busy={loading}
+          aria-describedby="signup-description"
           style={{
             display: "flex",
             flexDirection: "column",
             gap: "12px",
           }}
         >
-          <input
-            type="text"
-            placeholder="Full Name"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            autoComplete="name"
-            maxLength={100}
-            required
-            disabled={loading}
-          />
+          <div>
+            <label htmlFor="signup-name">Full name</label>
+            <input
+              id="signup-name"
+              type="text"
+              placeholder="Enter your full name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              autoComplete="name"
+              maxLength={100}
+              required
+              disabled={loading}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "signup-error" : undefined}
+            />
+          </div>
 
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            required
-            disabled={loading}
-          />
+          <div>
+            <label htmlFor="signup-email">Email address</label>
+            <input
+              id="signup-email"
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+              disabled={loading}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "signup-error" : undefined}
+            />
+          </div>
 
-          <input
-            type="password"
-            placeholder="Password (min 6 characters)"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            minLength={6}
-            required
-            disabled={loading}
-          />
+          <div>
+            <label htmlFor="signup-password">Password</label>
+            <input
+              id="signup-password"
+              type="password"
+              placeholder="At least 6 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={6}
+              required
+              disabled={loading}
+              aria-invalid={Boolean(error)}
+              aria-describedby={
+                error
+                  ? "signup-password-hint signup-error"
+                  : "signup-password-hint"
+              }
+            />
+            <p
+              id="signup-password-hint"
+              style={{
+                color: "var(--text-muted)",
+                fontSize: "0.8rem",
+                marginTop: "5px",
+              }}
+            >
+              Your password must contain at least 6 characters.
+            </p>
+          </div>
 
           <button
             type="submit"
@@ -173,9 +212,13 @@ export default function SignupPage() {
               gap: "8px",
             }}
           >
-            <UserPlus size={16} />
+            <UserPlus size={16} aria-hidden="true" />
             {loading ? "Creating account..." : "Sign Up"}
           </button>
+
+          <p role="status" aria-live="polite" aria-atomic="true">
+            {loading ? "Creating your account. Please wait." : ""}
+          </p>
         </form>
 
         <p

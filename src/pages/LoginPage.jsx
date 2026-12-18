@@ -68,17 +68,19 @@ export default function LoginPage() {
         <h2>Welcome Back</h2>
 
         <p
+          id="login-description"
           style={{
             color: "var(--text-muted)",
             fontSize: "0.9rem",
             marginBottom: "18px",
           }}
         >
-          Sign in to manage your proof-of-work portfolio
+          Sign in to manage your proof-of-work portfolio.
         </p>
 
         {error && (
           <div
+            id="login-error"
             role="alert"
             style={{
               padding: "10px 12px",
@@ -96,31 +98,45 @@ export default function LoginPage() {
 
         <form
           onSubmit={handleSubmit}
+          aria-busy={loading}
+          aria-describedby="login-description"
           style={{
             display: "flex",
             flexDirection: "column",
             gap: "12px",
           }}
         >
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            required
-            disabled={loading}
-          />
+          <div>
+            <label htmlFor="login-email">Email address</label>
+            <input
+              id="login-email"
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+              disabled={loading}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "login-error" : undefined}
+            />
+          </div>
 
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-            disabled={loading}
-          />
+          <div>
+            <label htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+              disabled={loading}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "login-error" : undefined}
+            />
+          </div>
 
           <button
             type="submit"
@@ -133,9 +149,13 @@ export default function LoginPage() {
               gap: "8px",
             }}
           >
-            <LogIn size={16} />
+            <LogIn size={16} aria-hidden="true" />
             {loading ? "Signing in..." : "Log In"}
           </button>
+
+          <p role="status" aria-live="polite" aria-atomic="true">
+            {loading ? "Signing in. Please wait." : ""}
+          </p>
         </form>
 
         <p
@@ -146,7 +166,7 @@ export default function LoginPage() {
             textAlign: "center",
           }}
         >
-          Don&apos;t have an account? <Link to="/signup">Sign up</Link>
+          Don't have an account? <Link to="/signup">Sign up</Link>
         </p>
       </div>
     </div>
