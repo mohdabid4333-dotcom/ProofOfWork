@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
@@ -12,6 +13,9 @@
   --accent-hover: #4f46e5;
   --danger: #ef4444;
   --success: #10b981;
+
+  /* Accessibility focus indicator */
+  --focus-ring: #a5b4fc;
 }
 
 * {
@@ -20,12 +24,23 @@
   padding: 0;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-page);
   color: var(--text-main);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text-main);
 }
 
 h2 {
@@ -52,6 +67,18 @@ a:hover {
   text-decoration: underline;
 }
 
+/* Consistent keyboard focus indicators */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+/* Form controls */
 input,
 textarea,
 select {
@@ -71,9 +98,10 @@ textarea:focus,
 select:focus {
   outline: none;
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
 }
 
+/* Buttons */
 button {
   padding: 0.65rem 1.15rem;
   background-color: var(--accent);
@@ -96,6 +124,14 @@ button:active:not(:disabled) {
 }
 
 button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Disabled controls should not appear interactive */
+input:disabled,
+textarea:disabled,
+select:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -144,4 +180,28 @@ hr {
 
 .btn-danger:hover:not(:disabled) {
   background-color: rgba(239, 68, 68, 0.22);
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Improve usability in Windows high-contrast mode */
+@media (forced-colors: active) {
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid Highlight;
+  }
 }
