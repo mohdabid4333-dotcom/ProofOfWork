@@ -1,12 +1,13 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { LogIn } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,7 +33,23 @@ export default function LoginPage() {
         return;
       }
 
-      navigate("/dashboard", { replace: true });
+      // Return to the originally requested protected page.
+      const requestedLocation = location.state?.from;
+
+      const isSafePath =
+        typeof requestedLocation?.pathname === "string" &&
+        requestedLocation.pathname.startsWith("/") &&
+        !requestedLocation.pathname.startsWith("//");
+
+      const destination = isSafePath
+        ? {
+            pathname: requestedLocation.pathname,
+            search: requestedLocation.search || "",
+            hash: requestedLocation.hash || "",
+          }
+        : "/dashboard";
+
+      navigate(destination, { replace: true });
     } catch (err) {
       console.error("Login error:", err);
       setError("Something went wrong while signing in. Please try again.");
