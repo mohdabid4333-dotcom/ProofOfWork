@@ -134,7 +134,7 @@ export default function PublicPortfolioPage() {
 
   if (error) {
     return (
-      <div
+      <main
         style={{
           maxWidth: "600px",
           margin: "60px auto",
@@ -143,7 +143,7 @@ export default function PublicPortfolioPage() {
         }}
       >
         <div className="card-box">
-          <h2>Unable to Load Portfolio</h2>
+          <h1>Unable to Load Portfolio</h1>
 
           <p
             role="alert"
@@ -160,13 +160,13 @@ export default function PublicPortfolioPage() {
             <Link to="/">Back to Home</Link>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (notFound || !profile) {
     return (
-      <div
+      <main
         style={{
           maxWidth: "600px",
           margin: "60px auto",
@@ -175,7 +175,7 @@ export default function PublicPortfolioPage() {
         }}
       >
         <div className="card-box">
-          <h2>Profile Not Found</h2>
+          <h1>Profile Not Found</h1>
 
           <p style={{ color: "var(--text-muted)", margin: "10px 0 20px" }}>
             No published portfolio exists for{" "}
@@ -184,7 +184,7 @@ export default function PublicPortfolioPage() {
 
           <Link to="/">Back to Home</Link>
         </div>
-      </div>
+      </main>
     );
   }
 

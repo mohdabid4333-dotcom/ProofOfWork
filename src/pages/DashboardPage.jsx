@@ -549,7 +549,7 @@ export default function DashboardPage() {
 
   if (loadError) {
     return (
-      <div style={{ maxWidth: "600px", margin: "70px auto", padding: "0 20px" }}>
+      <main style={{ maxWidth: "600px", margin: "70px auto", padding: "0 20px" }}>
         <div className="card-box">
           <h2>Unable to Load Dashboard</h2>
           <p role="alert" style={{ color: "#f87171", margin: "14px 0 20px" }}>
@@ -559,12 +559,12 @@ export default function DashboardPage() {
             Try Again
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div style={{ maxWidth: "760px", margin: "40px auto", padding: "0 20px" }}>
+    <main style={{ maxWidth: "760px", margin: "40px auto", padding: "0 20px" }}>
       {/* Header */}
       <div
         style={{
@@ -577,7 +577,7 @@ export default function DashboardPage() {
         }}
       >
         <div>
-          <h2>Proof-of-Work Dashboard</h2>
+          <h1>Proof-of-Work Dashboard</h1>
           <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
             Manage your public profile and portfolio entries
           </p>
@@ -616,10 +616,10 @@ export default function DashboardPage() {
 
       {/* Profile */}
       <div className="card-box">
-        <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <UserCheck size={18} color="#818cf8" />
           Public Profile Details
-        </h3>
+        </h2>
 
         <form
           onSubmit={handleProfileSave}
@@ -826,10 +826,10 @@ export default function DashboardPage() {
 
       {/* Add Entry */}
       <div className="card-box">
-        <h3 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <PlusCircle size={18} color="#818cf8" />
           Add New Proof of Work
-        </h3>
+        </h2>
 
         <form
           onSubmit={handleAddEntry}
@@ -943,9 +943,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Existing Entries */}
-      <h3 ref={entriesHeadingRef} tabIndex={-1} style={{ marginTop: "28px" }}>
+      <h2 ref={entriesHeadingRef} tabIndex={-1} style={{ marginTop: "28px" }}>
         Your Portfolio Entries ({entries.length})
-      </h3>
+      </h2>
 
       {entries.length === 0 ? (
         <div className="card-box" style={{ textAlign: "center", color: "var(--text-muted)" }}>
@@ -1099,7 +1099,15 @@ export default function DashboardPage() {
                           marginBottom: "6px",
                         }}
                       >
-                        <strong style={{ fontSize: "1.05rem" }}>{item.title}</strong>
+                        <h3
+                          style={{
+                            fontSize: "1.05rem",
+                            margin: 0,
+                            color: "var(--text-main)",
+                          }}
+                        >
+                          {item.title}
+                        </h3>
                         <span className="badge">{item.category}</span>
 
                         <span
@@ -1180,6 +1188,6 @@ export default function DashboardPage() {
           ))}
         </div>
       )}
-    </div>
+    </main>
   );
 }
