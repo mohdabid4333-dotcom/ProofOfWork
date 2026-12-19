@@ -538,9 +538,9 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <main
-      aria-busy="true"
-      aria-live="polite"
-      style={{ padding: "2rem", textAlign: "center" }}
+        aria-busy="true"
+        aria-live="polite"
+        style={{ padding: "2rem", textAlign: "center" }}
       >
         <p role="status">Loading dashboard. Please wait.</p>
       </main>
@@ -589,7 +589,7 @@ export default function DashboardPage() {
           className="btn-secondary"
           style={{ display: "flex", alignItems: "center", gap: "6px" }}
         >
-          <LogOut size={16} /> Log Out
+          <LogOut size={16} aria-hidden="true" /> Log Out
         </button>
       </div>
 
@@ -617,7 +617,7 @@ export default function DashboardPage() {
       {/* Profile */}
       <div className="card-box">
         <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <UserCheck size={18} color="#818cf8" />
+          <UserCheck size={18} color="#818cf8" aria-hidden="true" />
           Public Profile Details
         </h2>
 
@@ -792,9 +792,10 @@ export default function DashboardPage() {
                 type="button"
                 onClick={handleCopyLink}
                 className="btn-secondary"
+                aria-label={copied ? "Portfolio link copied" : "Copy public portfolio link"}
                 style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
-                {copied ? <Check size={15} /> : <Copy size={15} />}
+                {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                 {copied ? "Copied!" : "Copy Link"}
               </button>
 
@@ -803,6 +804,7 @@ export default function DashboardPage() {
                   href={publicPath}
                   target="_blank"
                   rel="noreferrer"
+                  aria-label="Open public portfolio in a new tab"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -816,7 +818,7 @@ export default function DashboardPage() {
                     textDecoration: "none",
                   }}
                 >
-                  Open Portfolio <ExternalLink size={15} />
+                  Open Portfolio <ExternalLink size={15} aria-hidden="true" />
                 </a>
               )}
             </div>
@@ -827,7 +829,7 @@ export default function DashboardPage() {
       {/* Add Entry */}
       <div className="card-box">
         <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <PlusCircle size={18} color="#818cf8" />
+          <PlusCircle size={18} color="#818cf8" aria-hidden="true" />
           Add New Proof of Work
         </h2>
 
@@ -1064,7 +1066,7 @@ export default function DashboardPage() {
 
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <button type="submit" disabled={entryUpdating} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                      <Check size={15} />
+                      <Check size={15} aria-hidden="true" />
                       {entryUpdating ? "Saving..." : "Save Changes"}
                     </button>
 
@@ -1075,7 +1077,7 @@ export default function DashboardPage() {
                       disabled={entryUpdating}
                       style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
                     >
-                      <X size={15} /> Cancel
+                      <X size={15} aria-hidden="true" /> Cancel
                     </button>
                   </div>
                 </form>
@@ -1148,7 +1150,7 @@ export default function DashboardPage() {
                         aria-label={`Edit ${item.title}`}
                         style={{ padding: "6px 10px" }}
                       >
-                        <Pencil size={15} />
+                        <Pencil size={15} aria-hidden="true" />
                       </button>
 
                       <button
@@ -1165,7 +1167,7 @@ export default function DashboardPage() {
                         aria-busy={deletingId === item.id}
                         style={{ padding: "6px 10px" }}
                       >
-                        {deletingId === item.id ? "..." : <Trash2 size={15} />}
+                        {deletingId === item.id ? "..." : <Trash2 size={15} aria-hidden="true" />}
                       </button>
                     </div>
                   </div>
@@ -1176,9 +1178,10 @@ export default function DashboardPage() {
                         href={item.evidence_url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label={`View evidence for ${item.title} (opens in a new tab)`}
                         style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "0.88rem" }}
                       >
-                        View Evidence <ExternalLink size={14} />
+                        View Evidence <ExternalLink size={14} aria-hidden="true" />
                       </a>
                     </div>
                   )}
