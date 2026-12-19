@@ -264,7 +264,11 @@ export default function PublicPortfolioPage() {
           {filteredEntries.length})
         </h2>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+        <div
+          role="group"
+          aria-label="Filter portfolio entries by category"
+          style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}
+        >
           {CATEGORIES.map((category) => {
             const isActive = selectedCategory === category;
 
@@ -298,6 +302,26 @@ export default function PublicPortfolioPage() {
             );
           })}
         </div>
+
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          style={{
+            position: "absolute",
+            width: "1px",
+            height: "1px",
+            padding: 0,
+            margin: "-1px",
+            overflow: "hidden",
+            clip: "rect(0, 0, 0, 0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          Showing {filteredEntries.length}{" "}
+          {filteredEntries.length === 1 ? "entry" : "entries"}.
+        </p>
       </div>
 
       {/* Filtered Work Entries */}
