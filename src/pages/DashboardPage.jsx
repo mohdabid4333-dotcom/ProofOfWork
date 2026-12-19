@@ -237,6 +237,7 @@ export default function DashboardPage() {
       .filter(Boolean);
 
     setProfileSaving(true);
+    showStatus("Saving your profile. Please wait.");
 
     try {
       const { data, error } = await supabase
@@ -267,7 +268,7 @@ export default function DashboardPage() {
         is_published: data.is_published ?? false,
       });
 
-      showStatus("Profile saved successfully!");
+      showStatus("Your profile has been saved successfully!");
     } catch (error) {
       console.error("Profile save error:", error);
       showStatus(
@@ -293,7 +294,7 @@ export default function DashboardPage() {
     }
 
     setEntrySaving(true);
-    setStatusMsg("");
+    showStatus("Adding your portfolio entry. Please wait.");
 
     try {
       const { data, error } = await supabase
@@ -314,7 +315,7 @@ export default function DashboardPage() {
 
       setEntries((previousEntries) => [data, ...previousEntries]);
       setNewEntry({ ...EMPTY_ENTRY });
-      showStatus("Portfolio entry added successfully!");
+      showStatus("Your portfolio entry has been added successfully!");
     } catch (error) {
       console.error("Entry creation error:", error);
       showStatus(
@@ -337,7 +338,7 @@ export default function DashboardPage() {
       evidence_url: item.evidence_url || "",
     });
 
-    setStatusMsg("");
+    showStatus("Editing mode opened. You can now update your portfolio entry.");
   };
 
   const cancelEditing = () => {
@@ -359,7 +360,7 @@ export default function DashboardPage() {
     }
 
     setEntryUpdating(true);
-    setStatusMsg("");
+    showStatus("Updating your portfolio entry. Please wait.");
 
     try {
       const { data, error } = await supabase
@@ -408,7 +409,7 @@ export default function DashboardPage() {
     if (!confirmed) return;
 
     setDeletingId(id);
-    setStatusMsg("");
+    showStatus("Deleting your portfolio entry. Please wait.");
 
     try {
       const { data, error } = await supabase
@@ -548,6 +549,7 @@ export default function DashboardPage() {
       {statusMsg && (
         <div
           role={statusType === "error" ? "alert" : "status"}
+          aria-atomic="true"
           style={{
             padding: "12px 16px",
             borderRadius: "8px",
