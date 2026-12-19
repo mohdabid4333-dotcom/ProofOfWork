@@ -489,9 +489,13 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <p style={{ padding: "2rem", textAlign: "center" }}>
-        Loading dashboard...
-      </p>
+      <main
+      aria-busy="true"
+      aria-live="polite"
+      style={{ padding: "2rem", textAlign: "center" }}
+      >
+        <p role="status">Loading dashboard. Please wait.</p>
+      </main>
     );
   }
 
