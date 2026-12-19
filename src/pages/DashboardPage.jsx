@@ -1101,7 +1101,12 @@ export default function DashboardPage() {
                         className="btn-danger"
                         disabled={Boolean(deletingId)}
                         title="Delete entry"
-                        aria-label={`Delete ${item.title}`}
+                        aria-label={
+                          deletingId === item.id
+                            ? `Deleting ${item.title}`
+                            : `Delete ${item.title}`
+                        }
+                        aria-busy={deletingId === item.id}
                         style={{ padding: "6px 10px" }}
                       >
                         {deletingId === item.id ? "..." : <Trash2 size={15} />}
