@@ -583,6 +583,7 @@ export default function DashboardPage() {
 
         <form
           onSubmit={handleProfileSave}
+          aria-busy={profileSaving}
           style={{ display: "flex", flexDirection: "column", gap: "12px" }}
         >
           <div
@@ -792,6 +793,7 @@ export default function DashboardPage() {
 
         <form
           onSubmit={handleAddEntry}
+          aria-busy={entrySaving}
           style={{ display: "flex", flexDirection: "column", gap: "12px" }}
         >
           <div
@@ -912,10 +914,11 @@ export default function DashboardPage() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           {entries.map((item) => (
-            <div key={item.id} className="card-box" style={{ marginBottom: 0 }}>
+            <div key={item.id} className="card-box" aria-busy={deletingId === item.id} style={{ marginBottom: 0 }}>
               {editingId === item.id ? (
                 <form
                   onSubmit={(e) => handleUpdateEntry(e, item.id)}
+                  aria-busy={entryUpdating}
                   style={{ display: "flex", flexDirection: "column", gap: "12px" }}
                 >
                   <div
