@@ -32,6 +32,14 @@ const EMPTY_ENTRY = {
   evidence_url: "",
 };
 
+const LABEL_STYLE = {
+  display: "block",
+  fontSize: "0.88rem",
+  fontWeight: 600,
+  marginBottom: "6px",
+  color: "var(--text-main)",
+};
+
 function validateEntry(entry) {
   const title = entry.title.trim();
   const description = entry.description.trim();
@@ -571,59 +579,97 @@ export default function DashboardPage() {
               gap: "12px",
             }}
           >
-            <input
-              type="text"
-              placeholder="Full Name"
-              value={profile.full_name}
-              onChange={(e) =>
-                setProfile({ ...profile, full_name: e.target.value })
-              }
-              maxLength={100}
-              required
-              disabled={profileSaving}
-            />
+            <div>
+              <label htmlFor="profile-full-name" style={LABEL_STYLE}>
+                Full Name
+              </label>
+              <input
+                id="profile-full-name"
+                type="text"
+                placeholder="Enter your full name"
+                value={profile.full_name}
+                onChange={(e) =>
+                  setProfile({ ...profile, full_name: e.target.value })
+                }
+                maxLength={100}
+                required
+                disabled={profileSaving}
+              />
+            </div>
 
-            <input
-              type="text"
-              placeholder="Username (e.g. mehak)"
-              value={profile.username}
-              onChange={(e) =>
-                setProfile({ ...profile, username: e.target.value })
-              }
-              minLength={3}
-              maxLength={30}
-              autoComplete="username"
-              disabled={profileSaving}
-            />
+            <div>
+              <label htmlFor="profile-username" style={LABEL_STYLE}>
+                Username
+              </label>
+              <input
+                id="profile-username"
+                type="text"
+                placeholder="e.g. mehak"
+                value={profile.username}
+                onChange={(e) =>
+                  setProfile({ ...profile, username: e.target.value })
+                }
+                minLength={3}
+                maxLength={30}
+                autoComplete="username"
+                aria-describedby="profile-username-help"
+                disabled={profileSaving}
+              />
+            </div>
           </div>
 
-          <p style={{ margin: "-4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}>
+          <p
+            id="profile-username-help"
+            style={{ margin: "-4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}
+          >
             Username: 3–30 characters. Start with a letter or number.
             Use lowercase letters, numbers, underscores or hyphens.
           </p>
 
-          <input
-            type="text"
-            placeholder="Skills (comma separated, e.g. React, JavaScript, Python)"
-            value={profile.skills}
-            onChange={(e) =>
-              setProfile({ ...profile, skills: e.target.value })
-            }
-            disabled={profileSaving}
-          />
+          <div>
+            <label htmlFor="profile-skills" style={LABEL_STYLE}>
+              Skills
+            </label>
+            <input
+              id="profile-skills"
+              type="text"
+              placeholder="e.g. React, JavaScript, Python"
+              value={profile.skills}
+              onChange={(e) =>
+                setProfile({ ...profile, skills: e.target.value })
+              }
+              aria-describedby="profile-skills-help"
+              disabled={profileSaving}
+            />
+            <p
+              id="profile-skills-help"
+              style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}
+            >
+              Separate multiple skills with commas.
+            </p>
+          </div>
 
-          <textarea
-            placeholder="Short Bio"
-            rows="3"
-            value={profile.bio}
-            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-            maxLength={500}
-            disabled={profileSaving}
-          />
-
-          <p style={{ margin: "-6px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}>
-            {profile.bio.length}/500 characters
-          </p>
+          <div>
+            <label htmlFor="profile-bio" style={LABEL_STYLE}>
+              Short Bio
+            </label>
+            <textarea
+              id="profile-bio"
+              placeholder="Write a brief bio about what you build or focus on"
+              rows="3"
+              value={profile.bio}
+              onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+              maxLength={500}
+              aria-describedby="profile-bio-count"
+              disabled={profileSaving}
+            />
+            <p
+              id="profile-bio-count"
+              style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}
+            >
+              {profile.bio.length}/500 characters
+            </p>
+          </div>
 
           <label
             style={{
@@ -742,57 +788,98 @@ export default function DashboardPage() {
               gap: "12px",
             }}
           >
-            <input
-              type="text"
-              placeholder="Title (max 120 characters)"
-              value={newEntry.title}
-              onChange={(e) =>
-                setNewEntry({ ...newEntry, title: e.target.value })
-              }
-              maxLength={120}
-              required
-              disabled={entrySaving}
-            />
+            <div>
+              <label htmlFor="new-entry-title" style={LABEL_STYLE}>
+                Title
+              </label>
+              <input
+                id="new-entry-title"
+                type="text"
+                placeholder="e.g. Portfolio Website"
+                value={newEntry.title}
+                onChange={(e) =>
+                  setNewEntry({ ...newEntry, title: e.target.value })
+                }
+                maxLength={120}
+                required
+                aria-describedby="new-entry-title-help"
+                disabled={entrySaving}
+              />
+              <p
+                id="new-entry-title-help"
+                style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}
+              >
+                Max 120 characters.
+              </p>
+            </div>
 
-            <select
-              value={newEntry.category}
-              onChange={(e) =>
-                setNewEntry({ ...newEntry, category: e.target.value })
-              }
-              disabled={entrySaving}
-            >
-              {CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label htmlFor="new-entry-category" style={LABEL_STYLE}>
+                Category
+              </label>
+              <select
+                id="new-entry-category"
+                value={newEntry.category}
+                onChange={(e) =>
+                  setNewEntry({ ...newEntry, category: e.target.value })
+                }
+                disabled={entrySaving}
+              >
+                {CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <textarea
-            placeholder="Describe what you built, solved, or achieved..."
-            rows="3"
-            value={newEntry.description}
-            onChange={(e) =>
-              setNewEntry({ ...newEntry, description: e.target.value })
-            }
-            maxLength={2000}
-            disabled={entrySaving}
-          />
+          <div>
+            <label htmlFor="new-entry-description" style={LABEL_STYLE}>
+              Description
+            </label>
+            <textarea
+              id="new-entry-description"
+              placeholder="Describe what you built, solved, or achieved..."
+              rows="3"
+              value={newEntry.description}
+              onChange={(e) =>
+                setNewEntry({ ...newEntry, description: e.target.value })
+              }
+              maxLength={2000}
+              aria-describedby="new-entry-description-count"
+              disabled={entrySaving}
+            />
+            <p
+              id="new-entry-description-count"
+              style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}
+            >
+              {newEntry.description.length}/2000 characters
+            </p>
+          </div>
 
-          <p style={{ margin: "-6px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}>
-            {newEntry.description.length}/2000 characters
-          </p>
-
-          <input
-            type="url"
-            placeholder="Evidence URL (GitHub repo, live link or certificate — optional)"
-            value={newEntry.evidence_url}
-            onChange={(e) =>
-              setNewEntry({ ...newEntry, evidence_url: e.target.value })
-            }
-            disabled={entrySaving}
-          />
+          <div>
+            <label htmlFor="new-entry-evidence-url" style={LABEL_STYLE}>
+              Evidence URL (optional)
+            </label>
+            <input
+              id="new-entry-evidence-url"
+              type="url"
+              placeholder="https://github.com/username/repo"
+              value={newEntry.evidence_url}
+              onChange={(e) =>
+                setNewEntry({ ...newEntry, evidence_url: e.target.value })
+              }
+              aria-describedby="new-entry-evidence-help"
+              disabled={entrySaving}
+            />
+            <p
+              id="new-entry-evidence-help"
+              style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}
+            >
+              GitHub repo, live link, or certificate starting with http:// or https://.
+            </p>
+          </div>
 
           <button type="submit" disabled={entrySaving} style={{ alignSelf: "flex-start" }}>
             {entrySaving ? "Adding Entry..." : "Add Portfolio Entry"}
@@ -825,57 +912,98 @@ export default function DashboardPage() {
                       gap: "12px",
                     }}
                   >
-                    <input
-                      type="text"
-                      placeholder="Title (max 120 characters)"
-                      value={editForm.title}
-                      onChange={(e) =>
-                        setEditForm({ ...editForm, title: e.target.value })
-                      }
-                      maxLength={120}
-                      required
-                      disabled={entryUpdating}
-                    />
+                    <div>
+                      <label htmlFor={`edit-title-${item.id}`} style={LABEL_STYLE}>
+                        Title
+                      </label>
+                      <input
+                        id={`edit-title-${item.id}`}
+                        type="text"
+                        placeholder="Entry title"
+                        value={editForm.title}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, title: e.target.value })
+                        }
+                        maxLength={120}
+                        required
+                        aria-describedby={`edit-title-help-${item.id}`}
+                        disabled={entryUpdating}
+                      />
+                      <p
+                        id={`edit-title-help-${item.id}`}
+                        style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}
+                      >
+                        Max 120 characters.
+                      </p>
+                    </div>
 
-                    <select
-                      value={editForm.category}
-                      onChange={(e) =>
-                        setEditForm({ ...editForm, category: e.target.value })
-                      }
-                      disabled={entryUpdating}
-                    >
-                      {CATEGORIES.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
-                    </select>
+                    <div>
+                      <label htmlFor={`edit-category-${item.id}`} style={LABEL_STYLE}>
+                        Category
+                      </label>
+                      <select
+                        id={`edit-category-${item.id}`}
+                        value={editForm.category}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, category: e.target.value })
+                        }
+                        disabled={entryUpdating}
+                      >
+                        {CATEGORIES.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
-                  <textarea
-                    placeholder="Description"
-                    rows="3"
-                    value={editForm.description}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, description: e.target.value })
-                    }
-                    maxLength={2000}
-                    disabled={entryUpdating}
-                  />
+                  <div>
+                    <label htmlFor={`edit-description-${item.id}`} style={LABEL_STYLE}>
+                      Description
+                    </label>
+                    <textarea
+                      id={`edit-description-${item.id}`}
+                      placeholder="Describe what you built, solved, or achieved..."
+                      rows="3"
+                      value={editForm.description}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, description: e.target.value })
+                      }
+                      maxLength={2000}
+                      aria-describedby={`edit-description-count-${item.id}`}
+                      disabled={entryUpdating}
+                    />
+                    <p
+                      id={`edit-description-count-${item.id}`}
+                      style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}
+                    >
+                      {editForm.description.length}/2000 characters
+                    </p>
+                  </div>
 
-                  <p style={{ margin: "-6px 0 0", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right" }}>
-                    {editForm.description.length}/2000 characters
-                  </p>
-
-                  <input
-                    type="url"
-                    placeholder="Evidence URL (optional)"
-                    value={editForm.evidence_url}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, evidence_url: e.target.value })
-                    }
-                    disabled={entryUpdating}
-                  />
+                  <div>
+                    <label htmlFor={`edit-evidence-${item.id}`} style={LABEL_STYLE}>
+                      Evidence URL (optional)
+                    </label>
+                    <input
+                      id={`edit-evidence-${item.id}`}
+                      type="url"
+                      placeholder="https://github.com/username/repo"
+                      value={editForm.evidence_url}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, evidence_url: e.target.value })
+                      }
+                      aria-describedby={`edit-evidence-help-${item.id}`}
+                      disabled={entryUpdating}
+                    />
+                    <p
+                      id={`edit-evidence-help-${item.id}`}
+                      style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}
+                    >
+                      Must start with http:// or https://.
+                    </p>
+                  </div>
 
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <button type="submit" disabled={entryUpdating} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
