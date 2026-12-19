@@ -458,13 +458,20 @@ export default function DashboardPage() {
       : "";
 
   const handleCopyLink = async () => {
-    if (!publicUrl) return;
+    if (!publicUrl) {
+      showStatus("A valid username is required to copy your portfolio link.", "error");
+      return;
+    }
 
     try {
       await navigator.clipboard.writeText(publicUrl);
       setCopied(true);
+      showStatus("Your public portfolio link has been copied successfully!");
+
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } catch (error) {
+      console.error("Copy link error:", error);
+      setCopied(false);
       showStatus(
         "Could not copy the link automatically. Please copy it manually.",
         "error"
