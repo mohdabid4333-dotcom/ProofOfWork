@@ -122,9 +122,13 @@ export default function PublicPortfolioPage() {
 
   if (loading) {
     return (
-      <p style={{ padding: "2.5rem", textAlign: "center" }}>
-        Loading portfolio...
-      </p>
+      <main
+        aria-busy="true"
+        aria-live="polite"
+        style={{ padding: "2.5rem", textAlign: "center" }}
+      >
+        <p role="status">Loading portfolio. Please wait.</p>
+      </main>
     );
   }
 
@@ -202,7 +206,7 @@ export default function PublicPortfolioPage() {
 
       {/* Profile Header Card */}
       <div className="card-box">
-        <h2>{profile.full_name || `@${profile.username}`}</h2>
+        <h1>{profile.full_name || `@${profile.username}`}</h1>
 
         <p
           style={{
@@ -248,7 +252,7 @@ export default function PublicPortfolioPage() {
           marginBottom: "16px",
         }}
       >
-        <h3
+        <h2
           style={{
             display: "flex",
             alignItems: "center",
@@ -258,7 +262,7 @@ export default function PublicPortfolioPage() {
         >
           <Award size={18} color="#818cf8" /> Portfolio Entries (
           {filteredEntries.length})
-        </h3>
+        </h2>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
           {CATEGORIES.map((category) => {
@@ -324,7 +328,15 @@ export default function PublicPortfolioPage() {
                   marginBottom: "8px",
                 }}
               >
-                <strong style={{ fontSize: "1.05rem" }}>{item.title}</strong>
+                <h3
+                  style={{
+                    fontSize: "1.05rem",
+                    margin: 0,
+                    color: "var(--text-main)",
+                  }}
+                >
+                  {item.title}
+                </h3>
 
                 <div style={{ display: "flex", gap: "8px" }}>
                   <span className="badge">{item.category}</span>
