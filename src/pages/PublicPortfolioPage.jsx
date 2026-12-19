@@ -193,6 +193,7 @@ export default function PublicPortfolioPage() {
       <div style={{ marginBottom: "18px" }}>
         <Link
           to="/dashboard"
+          aria-label="Back to Dashboard"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -200,7 +201,7 @@ export default function PublicPortfolioPage() {
             fontSize: "0.9rem",
           }}
         >
-          <ArrowLeft size={16} /> Back to Dashboard
+          <ArrowLeft size={16} aria-hidden="true" /> Back to Dashboard
         </Link>
       </div>
 
@@ -260,7 +261,7 @@ export default function PublicPortfolioPage() {
             margin: 0,
           }}
         >
-          <Award size={18} color="#818cf8" /> Portfolio Entries (
+          <Award size={18} color="#818cf8" aria-hidden="true" /> Portfolio Entries (
           {filteredEntries.length})
         </h2>
 
@@ -286,6 +287,7 @@ export default function PublicPortfolioPage() {
                 type="button"
                 onClick={() => setSelectedCategory(category)}
                 aria-pressed={isActive}
+                aria-label={`${category} category, ${count} ${count === 1 ? "entry" : "entries"}`}
                 style={{
                   padding: "0.35rem 0.75rem",
                   fontSize: "0.83rem",
