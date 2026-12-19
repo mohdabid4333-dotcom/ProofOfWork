@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LogOut,
@@ -103,6 +103,13 @@ export default function DashboardPage() {
   const [entryUpdating, setEntryUpdating] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
+  // Refs for keyboard focus management.
+  const editTitleInputRef = useRef(null);
+  const editButtonRefs = useRef({});
+  const focusReturnIdRef = useRef(null);
+  const entriesHeadingRef = useRef(null);
+  const deleteFocusTargetRef = useRef(null);
+
   const showStatus = (message, type = "success") => {
     setStatusMsg(message);
     setStatusType(type);
@@ -183,6 +190,36 @@ export default function DashboardPage() {
       cancelled = true;
     };
   }, [user?.id, retryCount]);
+
+  // Move focus into the edit form and restore it when editing ends.
+  useEffect(() => {
+    if (editingId !== null) {
+      editTitleInputRef.current?.focus();
+      return;
+    }
+
+    const returnId = focusReturnIdRef.current;
+    if (returnId) {
+      editButtonRefs.current[returnId]?.focus();
+      focusReturnIdRef.current = null;
+    }
+  }, [editingId]);
+
+  // Restore focus after a deletion succeeds or fails.
+  useEffect(() => {
+    if (deletingId !== null) return;
+
+    const target = deleteFocusTargetRef.current;
+    if (!target) return;
+
+    deleteFocusTargetRef.current = null;
+
+    if (target.type === "heading") {
+      entriesHeadingRef.current?.focus();
+    } else if (target.type === "entry") {
+      editButtonRefs.current[target.id]?.focus();
+    }
+  }, [deletingId]);
 
   const handleRetry = () => {
     setRetryCount((count) => count + 1);
@@ -329,6 +366,7 @@ export default function DashboardPage() {
 
   // Begin editing an entry.
   const startEditing = (item) => {
+    focusReturnIdRef.current = item.id;
     setEditingId(item.id);
 
     setEditForm({
@@ -408,6 +446,7 @@ export default function DashboardPage() {
 
     if (!confirmed) return;
 
+    deleteFocusTargetRef.current = { type: "entry", id };
     setDeletingId(id);
     showStatus("Deleting your portfolio entry. Please wait.");
 
@@ -427,6 +466,7 @@ export default function DashboardPage() {
         );
       }
 
+      deleteFocusTargetRef.current = { type: "heading" };
       setEntries((previousEntries) =>
         previousEntries.filter((item) => item.id !== id)
       );
@@ -903,7 +943,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Existing Entries */}
-      <h3 style={{ marginTop: "28px" }}>
+      <h3 ref={entriesHeadingRef} tabIndex={-1} style={{ marginTop: "28px" }}>
         Your Portfolio Entries ({entries.length})
       </h3>
 
@@ -933,6 +973,7 @@ export default function DashboardPage() {
                         Title
                       </label>
                       <input
+                        ref={editTitleInputRef}
                         id={`edit-title-${item.id}`}
                         type="text"
                         placeholder="Entry title"
@@ -1085,6 +1126,13 @@ export default function DashboardPage() {
                     <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
                       <button
                         type="button"
+                        ref={(element) => {
+                          if (element) {
+                            editButtonRefs.current[item.id] = element;
+                          } else {
+                            delete editButtonRefs.current[item.id];
+                          }
+                        }}
                         onClick={() => startEditing(item)}
                         className="btn-secondary"
                         disabled={Boolean(deletingId)}
