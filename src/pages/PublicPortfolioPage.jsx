@@ -189,7 +189,7 @@ export default function PublicPortfolioPage() {
   }
 
   return (
-    <div style={{ maxWidth: "760px", margin: "40px auto", padding: "0 20px" }}>
+    <main style={{ maxWidth: "760px", margin: "40px auto", padding: "0 20px" }}>
       <div style={{ marginBottom: "18px" }}>
         <Link
           to="/dashboard"
@@ -405,6 +405,7 @@ export default function PublicPortfolioPage() {
                     href={item.evidence_url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label={`View evidence for ${item.title} (opens in a new tab)`}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -412,7 +413,7 @@ export default function PublicPortfolioPage() {
                       fontSize: "0.88rem",
                     }}
                   >
-                    View Evidence <ExternalLink size={14} />
+                    View Evidence <ExternalLink size={14} aria-hidden="true" />
                   </a>
                 </div>
               )}
@@ -420,6 +421,6 @@ export default function PublicPortfolioPage() {
           ))}
         </div>
       )}
-    </div>
+    </main>
   );
 }
